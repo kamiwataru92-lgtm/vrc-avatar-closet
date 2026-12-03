@@ -18,8 +18,4 @@ npm start
 ```
 
 ## リリース手順
-`package.json` の version を上げてコミットし、同じ番号のタグを push すると GitHub Actions がインストーラーを作って公開します。
-```
-git tag v0.5.1
-git push origin main --tags
-```
+`package.json` の `version` を上げて main に push すると、GitHub Actions が Windows 用インストーラーを作り、Releases に `v<version>` として公開します。インストール済みのアプリは起動時にこれを見つけて自動で更新されます。

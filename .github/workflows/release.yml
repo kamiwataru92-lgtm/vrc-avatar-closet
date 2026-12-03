@@ -1,9 +1,13 @@
 name: Release
 
-# v0.5.0 のようなタグを push すると、Windows用インストーラーを作って Releases に公開する
+# package.json の version を上げて main に push すると、
+# Windows用インストーラーを作って Releases（v＋バージョン番号）に公開する。
+# 手動で実行したいときは Actions タブの「Run workflow」からも動かせる。
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json']
+  workflow_dispatch:
 
 permissions:
   contents: write
