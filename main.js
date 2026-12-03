@@ -137,8 +137,11 @@ ipcMain.handle('data:openDir', () => shell.openPath(dataDir()));
 const BOOTH = process.env.VRC_BOOTH_BASE || 'https://booth.pm';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
-async function boothFetch(url, asBuffer = false) {
-  const res = await net.fetch(url, { headers: { 'User-Agent': UA, Referer: BOOTH + '/', 'Accept-Language': 'ja' } });
+// adult: true のときはBOOTHの年齢確認（18歳以上）を済ませた状態で取得する。設定でユーザーが自分で確認してオンにしたときだけ
+async function boothFetch(url, asBuffer = false, adult = false) {
+  const headers = { 'User-Agent': UA, Referer: BOOTH + '/', 'Accept-Language': 'ja' };
+  if (adult) headers.Cookie = 'adult=t';
+  const res = await net.fetch(url, { headers });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return asBuffer ? Buffer.from(await res.arrayBuffer()) : res.text();
 }
@@ -151,8 +154,8 @@ async function toDataUrl(url) {
   } catch { return ''; }
 }
 
-async function getItem(id) {
-  const j = JSON.parse(await boothFetch(`${BOOTH}/ja/items/${id}.json`));
+async function getItem(id, adult = false) {
+  const j = JSON.parse(await boothFetch(`${BOOTH}/ja/items/${id}.json`, false, adult));
   const img = (j.images && j.images[0]) || {};
   return {
     id: String(j.id || id),
@@ -171,8 +174,9 @@ async function getItem(id) {
 const decodeHtml = (t) => String(t || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).trim();
 
 // 検索結果ページの商品カードを読み取る（商品ごとのJSON取得はしない＝速い）
-async function searchCards(keyword) {
-  const html = await boothFetch(`${BOOTH}/ja/search/${encodeURIComponent(keyword)}`);
+async function searchCards(keyword, adult = false) {
+  const html = await boothFetch(`${BOOTH}/ja/search/${encodeURIComponent(keyword)}${adult ? '?adult=include' : ''}`, false, adult);
+  if (adult && /18歳以上ですか/.test(html) && !/data-product-id=/.test(html)) throw new Error('R18の年齢確認を通過できませんでした');
   const cards = [];
   for (const block of html.split(/<li class="item-card/).slice(1)) {
     const id = (block.match(/data-product-id="(\d+)"/) || [])[1];
@@ -206,7 +210,7 @@ function matchScore(card, tokens) {
   return total ? hit / total : 0;
 }
 
-ipcMain.handle('booth:search', async (_e, keywords) => {
+ipcMain.handle('booth:search', async (_e, keywords, opts = {}) => {
   // keywords[0] がファイル名から作った一番具体的なワード。BOOTHは人気順なので、自分で関連度順に並べ直す
   try {
     const tokens = String(keywords[0] || '').split(/\s+/).filter(Boolean);
@@ -214,7 +218,7 @@ ipcMain.handle('booth:search', async (_e, keywords) => {
     let usedKw = keywords[0] || '';
     for (const kw of keywords.slice(0, 4)) {
       if (!kw || !kw.trim()) continue;
-      const cards = (await searchCards(kw.trim())).slice(0, 30);
+      const cards = (await searchCards(kw.trim(), !!opts.adult)).slice(0, 30);
       cards.forEach((c, i) => { if (!seen.has(c.id)) seen.set(c.id, { ...c, rank: seen.size + i / 100, score: matchScore(c, tokens) }); });
       const best = Math.max(0, ...[...seen.values()].map((c) => c.score));
       if (best >= 0.6) { usedKw = kw; break; } // 十分一致する候補が見つかったら追加検索しない
@@ -226,14 +230,14 @@ ipcMain.handle('booth:search', async (_e, keywords) => {
     await Promise.all(items.map(async (c) => { c.thumb = c.thumbUrl ? await toDataUrl(c.thumbUrl) : ''; }));
     return { ok: true, keyword: usedKw, items, lowMatch: !good.length };
   } catch (e) {
-    return { ok: false, error: 'BOOTHに接続できませんでした（' + e.message + '）' };
+    return { ok: false, error: /年齢確認/.test(e.message) ? e.message : 'BOOTHに接続できませんでした（' + e.message + '）' };
   }
 });
 
-ipcMain.handle('booth:item', async (_e, urlOrId) => {
+ipcMain.handle('booth:item', async (_e, urlOrId, opts = {}) => {
   const m = String(urlOrId).match(/items\/(\d+)/) || String(urlOrId).match(/^\s*(\d+)\s*$/);
   if (!m) return { ok: false, error: 'BOOTHの商品URLではないようです' };
-  try { return { ok: true, item: await getItem(m[1]) }; }
+  try { return { ok: true, item: await getItem(m[1], !!opts.adult) }; }
   catch (e) { return { ok: false, error: '商品情報を取得できませんでした（' + e.message + '）' }; }
 });
 

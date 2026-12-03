@@ -445,7 +445,7 @@ async function runBoothSearch(keywords) {
   if (!box || !modalState) return;
   const token = (modalState.boothToken = Math.random());
   box.innerHTML = `<div class="hint booth-status">🔍 BOOTHを検索中…（${esc(keywords[0])}）</div>`;
-  const r = await window.api.boothSearch(keywords);
+  const r = await window.api.boothSearch(keywords, { adult: !!db.settings.includeAdult });
   if (!modalState || modalState.boothToken !== token || !$('#boothResults')) return;
   if (!r.ok) { box.innerHTML = `<div class="hint booth-status warn">⚠ ${esc(r.error)}<br>下の欄に手入力してください。</div>`; return; }
   if (!r.items.length) {
@@ -474,7 +474,7 @@ async function fetchBoothUrl() {
   const url = $('#modal [name=url]').value.trim();
   if (!url) { toast('BOOTHの商品URLを貼ってください'); return; }
   $('#boothResults').innerHTML = '<div class="hint booth-status">商品情報を取得中…</div>';
-  const r = await window.api.boothItem(url);
+  const r = await window.api.boothItem(url, { adult: !!db.settings.includeAdult });
   if (!modalState || !$('#boothResults')) return;
   if (!r.ok) { $('#boothResults').innerHTML = `<div class="hint booth-status warn">⚠ ${esc(r.error)}</div>`; return; }
   showBoothItems([r.item], '取得した商品');
@@ -485,7 +485,7 @@ async function applyBoothItem(it) {
   if (!it || !modalState) return;
   if (!it.full) {
     // 検索結果には一部の情報しかないので、商品ページから詳しい情報（タグ・大きい画像）を取る
-    const r = await window.api.boothItem(it.url);
+    const r = await window.api.boothItem(it.url, { adult: !!db.settings.includeAdult });
     if (!modalState) return;
     if (r.ok) Object.assign(it, r.item, { thumb: it.thumb || r.item.thumb, full: true });
   }
@@ -555,7 +555,7 @@ const FONTS = [
   ['UD Digi Kyokasho NK-R', 'UDデジタル教科書体'], ['Yu Mincho', '游明朝'], ['MS PGothic', 'MS Pゴシック'],
   ['Segoe UI', 'Segoe UI（英字）'], ['__custom', 'その他（名前を入力）'],
 ];
-const DEFAULT_SETTINGS = { theme: 'sakura', colors: {}, font: 'Yu Gothic UI', customFont: '', scale: 100, card: 190, autoMove: true, libraryDir: '' };
+const DEFAULT_SETTINGS = { theme: 'sakura', colors: {}, font: 'Yu Gothic UI', customFont: '', scale: 100, card: 190, autoMove: true, libraryDir: '', includeAdult: false };
 
 function applySettings(st) {
   const r = document.documentElement.style;
@@ -596,6 +596,8 @@ async function openSettings() {
         <div class="field"><label>文字・UIの大きさ：<b id="scaleV">${draft.scale}%</b></label><input type="range" min="80" max="140" step="5" data-set="scale" value="${draft.scale}"></div>
         <div class="field"><label>カードの大きさ：<b id="cardV">${draft.card}px</b></label><input type="range" min="120" max="300" step="10" data-set="card" value="${draft.card}"></div>
       </div>
+      <h2 style="margin-top:18px">BOOTH検索</h2>
+      <label class="check"><input type="checkbox" data-set="includeAdult" ${draft.includeAdult ? 'checked' : ''}> R18商品も検索する（18歳以上の方のみ）</label>
       <h2 style="margin-top:18px">ファイルの整理</h2>
       <label class="check"><input type="checkbox" data-set="autoMove" ${draft.autoMove ? 'checked' : ''}> 追加したファイルを専用フォルダに移動する</label>
       <div class="field" style="margin-top:8px"><label>専用フォルダ（この中に「種類 ＞ アセット名」のフォルダで整理されます）</label>
@@ -620,6 +622,7 @@ async function openSettings() {
     if (t.dataset.color) { draft.colors[t.dataset.color] = t.value; applySettings(draft); return; }
     const k = t.dataset.set;
     if (!k) return;
+    if (k === 'includeAdult' && t.checked && !confirm('R18商品を検索に含めます。\nあなたは18歳以上ですか？')) { t.checked = false; return; }
     draft[k] = t.type === 'checkbox' ? t.checked : (k === 'scale' || k === 'card') ? Number(t.value) : t.value;
     if (k === 'scale') $('#scaleV').textContent = draft.scale + '%';
     if (k === 'card') $('#cardV').textContent = draft.card + 'px';
