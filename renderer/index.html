@@ -8,14 +8,14 @@
 </head>
 <body>
   <aside class="side">
-    <div class="logo">改変<span>クローゼット</span></div>
+    <div class="logo"><span data-i18n="改変" class="logo-a">改変</span><span data-i18n="クローゼット">クローゼット</span></div>
     <nav>
-      <button class="nav active" data-view="avatars">アバター</button>
-      <button class="nav" data-view="assets">アセット</button>
+      <button class="nav active" data-view="avatars" data-i18n="アバター">アバター</button>
+      <button class="nav" data-view="assets" data-i18n="アセット">アセット</button>
     </nav>
     <div class="side-foot">
-      <button class="nav" id="openSettings">⚙ 設定</button>
-      <button class="link" id="openData">データの保存場所</button>
+      <button class="nav" id="openSettings" data-i18n="⚙ 設定">⚙ 設定</button>
+      <button class="link" id="openData" data-i18n="データの保存場所">データの保存場所</button>
       <div class="ver" id="verLabel"></div>
     </div>
   </aside>
@@ -23,9 +23,9 @@
   <main>
     <header class="top">
       <h1 id="viewTitle">アバター</h1>
-      <input id="search" type="search" placeholder="検索（名前・素体・ショップ・タグ）">
+      <input id="search" type="search" data-i18n-ph="検索（名前・素体・ショップ・タグ）" placeholder="検索（名前・素体・ショップ・タグ）">
       <select id="catFilter" class="hidden"></select>
-      <button class="primary" id="addBtn">＋ 追加</button>
+      <button class="primary" id="addBtn" data-i18n="＋ 追加">＋ 追加</button>
     </header>
     <section id="list" class="grid"></section>
     <div id="empty" class="empty hidden"></div>
@@ -41,8 +41,9 @@
 
   <div id="updateBar" class="update-bar hidden"></div>
   <div id="toast" class="toast hidden"></div>
-  <div id="dropHint" class="drop-hint hidden">ここにドロップでアセット登録</div>
+  <div id="dropHint" class="drop-hint hidden" data-i18n="ここにドロップでアセット登録">ここにドロップでアセット登録</div>
 
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

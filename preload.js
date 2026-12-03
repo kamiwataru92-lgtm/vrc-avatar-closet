@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('api', {
   libOpen: (root) => ipcRenderer.invoke('lib:open', root),
   libMove: (args) => ipcRenderer.invoke('lib:move', args),
   appVersion: () => ipcRenderer.invoke('app:version'),
+  setLang: (lang) => ipcRenderer.invoke('app:setLang', lang),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   onUpdate: (cb) => ipcRenderer.on('update:status', (_e, d) => cb(d)),

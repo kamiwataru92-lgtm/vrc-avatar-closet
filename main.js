@@ -1,6 +1,8 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const I18N = require('./renderer/i18n.js');
+const tr = I18N.t;
 
 const dataDir = () => app.getPath('userData');
 const dataFile = () => path.join(dataDir(), 'data.json');
@@ -56,8 +58,12 @@ function setupUpdater() {
   setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 3 * 60 * 60 * 1000);
 }
 ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('app:setLang', (_e, lang) => {
+  I18N.setLang(lang);
+  if (mainWin && !mainWin.isDestroyed()) mainWin.setTitle(tr('VRC改変アセット管理'));
+});
 ipcMain.handle('update:check', async () => {
-  if (!autoUpdater) return { ok: false, error: app.isPackaged ? '更新機能を読み込めませんでした' : 'インストール版でのみ使えます' };
+  if (!autoUpdater) return { ok: false, error: app.isPackaged ? tr('更新機能を読み込めませんでした') : tr('インストール版でのみ使えます') };
   try { await autoUpdater.checkForUpdates(); return { ok: true }; }
   catch (e) { return { ok: false, error: String(e.message || e).split('\n')[0] }; }
 });
@@ -93,9 +99,9 @@ function storeImage(src) {
 
 ipcMain.handle('image:pick', async () => {
   const r = await dialog.showOpenDialog({
-    title: '画像を選択',
+    title: tr('画像を選択'),
     properties: ['openFile'],
-    filters: [{ name: '画像', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }],
+    filters: [{ name: tr('画像'), extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }],
   });
   if (r.canceled || !r.filePaths[0]) return null;
   return storeImage(r.filePaths[0]);
@@ -109,7 +115,7 @@ ipcMain.handle('image:store', (_e, src) => {
 // ---- パス選択・オープン ----
 ipcMain.handle('path:pick', async (_e, kind) => {
   const r = await dialog.showOpenDialog({
-    title: kind === 'folder' ? 'フォルダを選択' : 'ファイルを選択',
+    title: kind === 'folder' ? tr('フォルダを選択') : tr('ファイルを選択'),
     properties: [kind === 'folder' ? 'openDirectory' : 'openFile'],
   });
   if (r.canceled || !r.filePaths[0]) return null;
@@ -117,8 +123,8 @@ ipcMain.handle('path:pick', async (_e, kind) => {
 });
 
 ipcMain.handle('path:show', (_e, p) => {
-  if (!p) return 'パスが空です';
-  if (!fs.existsSync(p)) return '見つかりません（移動・削除された可能性があります）';
+  if (!p) return tr('パスが空です');
+  if (!fs.existsSync(p)) return tr('見つかりません（移動・削除された可能性があります）');
   if (fs.statSync(p).isDirectory()) shell.openPath(p);
   else shell.showItemInFolder(p);
   return '';
@@ -176,7 +182,7 @@ const decodeHtml = (t) => String(t || '').replace(/<[^>]*>/g, '').replace(/&amp;
 // 検索結果ページの商品カードを読み取る（商品ごとのJSON取得はしない＝速い）
 async function searchCards(keyword, adult = false) {
   const html = await boothFetch(`${BOOTH}/ja/search/${encodeURIComponent(keyword)}${adult ? '?adult=include' : ''}`, false, adult);
-  if (adult && /18歳以上ですか/.test(html) && !/data-product-id=/.test(html)) throw new Error('R18の年齢確認を通過できませんでした');
+  if (adult && /18歳以上ですか/.test(html) && !/data-product-id=/.test(html)) throw Object.assign(new Error(tr('R18の年齢確認を通過できませんでした')), { ageGate: true });
   const cards = [];
   for (const block of html.split(/<li class="item-card/).slice(1)) {
     const id = (block.match(/data-product-id="(\d+)"/) || [])[1];
@@ -230,15 +236,15 @@ ipcMain.handle('booth:search', async (_e, keywords, opts = {}) => {
     await Promise.all(items.map(async (c) => { c.thumb = c.thumbUrl ? await toDataUrl(c.thumbUrl) : ''; }));
     return { ok: true, keyword: usedKw, items, lowMatch: !good.length };
   } catch (e) {
-    return { ok: false, error: /年齢確認/.test(e.message) ? e.message : 'BOOTHに接続できませんでした（' + e.message + '）' };
+    return { ok: false, error: e.ageGate ? e.message : tr('BOOTHに接続できませんでした（{msg}）', { msg: e.message }) };
   }
 });
 
 ipcMain.handle('booth:item', async (_e, urlOrId, opts = {}) => {
   const m = String(urlOrId).match(/items\/(\d+)/) || String(urlOrId).match(/^\s*(\d+)\s*$/);
-  if (!m) return { ok: false, error: 'BOOTHの商品URLではないようです' };
+  if (!m) return { ok: false, error: tr('BOOTHの商品URLではないようです') };
   try { return { ok: true, item: await getItem(m[1], !!opts.adult) }; }
-  catch (e) { return { ok: false, error: '商品情報を取得できませんでした（' + e.message + '）' }; }
+  catch (e) { return { ok: false, error: tr('商品情報を取得できませんでした（{msg}）', { msg: e.message }) }; }
 });
 
 ipcMain.handle('booth:saveImage', async (_e, url) => {
@@ -279,9 +285,9 @@ ipcMain.handle('lib:open', (_e, root) => {
 ipcMain.handle('lib:move', (_e, { src, root, category, name }) => {
   try {
     root = root || defaultLibrary();
-    if (!src || !fs.existsSync(src)) return { ok: false, error: '元のファイルが見つかりません' };
+    if (!src || !fs.existsSync(src)) return { ok: false, error: tr('元のファイルが見つかりません') };
     if (isInside(root, src)) return { ok: true, path: src, skipped: true };
-    if (isInside(src, root)) return { ok: false, error: '専用フォルダを含むフォルダは移動できません' };
+    if (isInside(src, root)) return { ok: false, error: tr('専用フォルダを含むフォルダは移動できません') };
     const dir = path.join(root, safeName(category), safeName(name));
     fs.mkdirSync(dir, { recursive: true });
     const dest = uniquePath(path.join(dir, path.basename(src)));
@@ -295,6 +301,6 @@ ipcMain.handle('lib:move', (_e, { src, root, category, name }) => {
     }
     return { ok: true, path: dest };
   } catch (e) {
-    return { ok: false, error: e.code === 'EBUSY' || e.code === 'EPERM' ? 'ファイルが使用中のため移動できませんでした（Unityなどで開いていないか確認してください）' : '移動できませんでした（' + e.message + '）' };
+    return { ok: false, error: e.code === 'EBUSY' || e.code === 'EPERM' ? tr('ファイルが使用中のため移動できませんでした（Unityなどで開いていないか確認してください）') : tr('移動できませんでした（{msg}）', { msg: e.message }) };
   }
 });

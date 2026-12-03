@@ -32,12 +32,12 @@ function toast(msg) {
 }
 
 async function save() {
-  try { await window.api.save(db); } catch (e) { toast('保存に失敗しました: ' + e.message); }
+  try { await window.api.save(db); } catch (e) { toast(t('保存に失敗しました') + ': ' + e.message); }
 }
 
 // ================= 一覧 =================
 function render() {
-  $('#viewTitle').textContent = view === 'avatars' ? 'アバター' : 'アセット';
+  $('#viewTitle').textContent = view === 'avatars' ? t('アバター') : t('アセット');
   $('#catFilter').classList.toggle('hidden', view !== 'assets');
   const q = $('#search').value.trim().toLowerCase();
   const list = $('#list');
@@ -50,19 +50,19 @@ function render() {
         <div class="thumb" ${bg(a.image)}>${a.image ? '' : '🧍'}</div>
         <div class="body">
           <div class="name">${esc(a.name)}</div>
-          <div class="meta">${esc(a.base || '素体未設定')}</div>
-          <span class="chip">アセット ${a.assetIds.filter((id) => db.assets.some((x) => x.id === id)).length}</span>
+          <div class="meta">${esc(a.base || t('素体未設定'))}</div>
+          <span class="chip">${t('アセット')} ${a.assetIds.filter((id) => db.assets.some((x) => x.id === id)).length}</span>
         </div>
       </div>`).join('');
     empty.innerHTML = db.avatars.length
-      ? '見つかりませんでした'
-      : 'まだアバターがありません。<br>右上の「＋ 追加」から改変アバターを登録しましょう。';
+      ? t('見つかりませんでした')
+      : t('まだアバターがありません。<br>右上の「＋ 追加」から改変アバターを登録しましょう。');
     empty.classList.toggle('hidden', items.length > 0);
   } else {
     const cat = $('#catFilter').value;
     const items = db.assets.filter((a) =>
       (!cat || a.category === cat) &&
-      (!q || [a.name, a.shop, a.compat, a.tags, a.memo, catOf(a.category).label].join(' ').toLowerCase().includes(q)));
+      (!q || [a.name, a.shop, a.compat, a.tags, a.memo, t(catOf(a.category).label)].join(' ').toLowerCase().includes(q)));
     list.innerHTML = items.map((a) => {
       const c = catOf(a.category);
       const used = db.avatars.filter((v) => v.assetIds.includes(a.id)).length;
@@ -71,15 +71,15 @@ function render() {
         <div class="thumb" ${bg(a.image)}>${a.image ? '' : c.icon}</div>
         <div class="body">
           <div class="name">${esc(a.name)}</div>
-          <div class="meta">${esc(a.shop || 'ショップ未設定')}</div>
-          <span class="chip cat" style="background:${c.color}33">${c.label}</span>
-          <span class="chip">使用 ${used}</span>
+          <div class="meta">${esc(a.shop || t('ショップ未設定'))}</div>
+          <span class="chip cat" style="background:${c.color}33">${t(c.label)}</span>
+          <span class="chip">${t('使用')} ${used}</span>
         </div>
       </div>`;
     }).join('');
     empty.innerHTML = db.assets.length
-      ? '見つかりませんでした'
-      : 'まだアセットがありません。<br>「＋ 追加」か、unitypackage や zip をこの画面にドラッグ&ドロップで登録できます。';
+      ? t('見つかりませんでした')
+      : t('まだアセットがありません。<br>「＋ 追加」か、unitypackage や zip をこの画面にドラッグ&ドロップで登録できます。');
     empty.classList.toggle('hidden', items.length > 0);
   }
   renderDetail();
@@ -99,15 +99,15 @@ async function renderDetail() {
       <button class="close" data-act="close">×</button>
       <div class="big-thumb" ${bg(item.image)}>${item.image ? '' : '🧍'}</div>
       <h2>${esc(item.name)}</h2>
-      <div class="sub">素体：${esc(item.base || '未設定')}</div>
+      <div class="sub">${t('素体：')}${esc(item.base || t('未設定'))}</div>
       ${item.memo ? `<div class="memo">${esc(item.memo)}</div>` : ''}
       <div class="actions">
-        <button type="button" class="ghost" data-act="edit">編集</button>
-        <button type="button" class="ghost" data-act="copyList">使用アセットをコピー</button>
+        <button type="button" class="ghost" data-act="edit">${t('編集')}</button>
+        <button type="button" class="ghost" data-act="copyList">${t('使用アセットをコピー')}</button>
       </div>
-      <h3>使っているアセット（${assets.length}）<button type="button" class="ghost" data-act="link">＋ 紐づけ</button></h3>
+      <h3>${t('使っているアセット（{n}）', { n: assets.length })}<button type="button" class="ghost" data-act="link">${t('＋ 紐づけ')}</button></h3>
       ${groups.length ? groups.map((g) => `
-        <div class="group-title">${g.c.icon} ${g.c.label}</div>
+        <div class="group-title">${g.c.icon} ${t(g.c.label)}</div>
         ${g.list.map((a) => `
           <div class="row">
             <div class="mini" ${bg(a.image)}>${a.image ? '' : g.c.icon}</div>
@@ -115,11 +115,11 @@ async function renderDetail() {
               <div class="n" data-goto="${a.id}">${esc(a.name)}</div>
               <div class="s">${esc(a.shop || '')}</div>
             </div>
-            ${a.url ? `<button type="button" class="icon-btn" title="BOOTHを開く" data-url="${esc(a.url)}">🔗</button>` : ''}
-            ${a.path ? `<button type="button" class="icon-btn" title="フォルダを開く" data-path="${esc(a.path)}">📁</button>` : ''}
-            <button type="button" class="icon-btn" title="紐づけを外す" data-unlink="${a.id}">✕</button>
+            ${a.url ? `<button type="button" class="icon-btn" title="${t('BOOTHを開く')}" data-url="${esc(a.url)}">🔗</button>` : ''}
+            ${a.path ? `<button type="button" class="icon-btn" title="${t('フォルダを開く')}" data-path="${esc(a.path)}">📁</button>` : ''}
+            <button type="button" class="icon-btn" title="${t('紐づけを外す')}" data-unlink="${a.id}">✕</button>
           </div>`).join('')}`).join('')
-      : '<div class="hint">まだ紐づいていません。「＋ 紐づけ」から選べます。</div>'}
+      : `<div class="hint">${t('まだ紐づいていません。「＋ 紐づけ」から選べます。')}</div>`}
     `;
   } else {
     const c = catOf(item.category);
@@ -131,60 +131,60 @@ async function renderDetail() {
       <button class="close" data-act="close">×</button>
       <div class="big-thumb" ${bg(item.image)}>${item.image ? '' : c.icon}</div>
       <h2>${esc(item.name)}</h2>
-      <div class="sub">${c.icon} ${c.label}　/　${esc(item.shop || 'ショップ未設定')}</div>
-      ${item.compat ? `<div class="sub">対応素体：${esc(item.compat)}</div>` : ''}
-      ${item.tags ? item.tags.split(/[,、\s]+/).filter(Boolean).map((t) => `<span class="chip">${esc(t)}</span>`).join('') : ''}
+      <div class="sub">${c.icon} ${t(c.label)}　/　${esc(item.shop || t('ショップ未設定'))}</div>
+      ${item.compat ? `<div class="sub">${t('対応素体：')}${esc(item.compat)}</div>` : ''}
+      ${item.tags ? item.tags.split(/[,、\s]+/).filter(Boolean).map((tag) => `<span class="chip">${esc(tag)}</span>`).join('') : ''}
       ${item.memo ? `<div class="memo">${esc(item.memo)}</div>` : ''}
       <div class="actions">
-        <button type="button" class="ghost" data-act="edit">編集</button>
-        ${item.url ? `<button type="button" class="ghost" data-url="${esc(item.url)}">🔗 BOOTH/ショップを開く</button>` : ''}
-        ${item.path ? `<button type="button" class="ghost" data-path="${esc(item.path)}">📁 フォルダを開く</button>` : ''}
-        ${item.path && exists && !inLib ? '<button type="button" class="ghost" data-act="moveLib">📦 専用フォルダへ移動</button>' : ''}
+        <button type="button" class="ghost" data-act="edit">${t('編集')}</button>
+        ${item.url ? `<button type="button" class="ghost" data-url="${esc(item.url)}">${t('🔗 BOOTH/ショップを開く')}</button>` : ''}
+        ${item.path ? `<button type="button" class="ghost" data-path="${esc(item.path)}">${t('📁 フォルダを開く')}</button>` : ''}
+        ${item.path && exists && !inLib ? `<button type="button" class="ghost" data-act="moveLib">${t('📦 専用フォルダへ移動')}</button>` : ''}
       </div>
-      ${item.path ? `<div class="path ${exists ? '' : 'missing'}">${exists ? '' : '⚠ 見つかりません：'}${esc(item.path)}</div>` : ''}
-      <h3>使っているアバター（${users.length}）</h3>
+      ${item.path ? `<div class="path ${exists ? '' : 'missing'}">${exists ? '' : t('⚠ 見つかりません：')}${esc(item.path)}</div>` : ''}
+      <h3>${t('使っているアバター（{n}）', { n: users.length })}</h3>
       ${users.length ? users.map((v) => `
         <div class="row">
           <div class="mini" ${bg(v.image)}>${v.image ? '' : '🧍'}</div>
           <div class="info"><div class="n" data-goto-avatar="${v.id}">${esc(v.name)}</div><div class="s">${esc(v.base || '')}</div></div>
-        </div>`).join('') : '<div class="hint">どのアバターにも使われていません。</div>'}
+        </div>`).join('') : `<div class="hint">${t('どのアバターにも使われていません。')}</div>`}
     `;
   }
 }
 
 $('#detail').addEventListener('click', async (e) => {
-  const t = e.target.closest('button, [data-goto], [data-goto-avatar]');
-  if (!t) return;
-  if (t.dataset.url) return window.api.openUrl(t.dataset.url);
-  if (t.dataset.path) {
-    const err = await window.api.showPath(t.dataset.path);
+  const tg = e.target.closest('button, [data-goto], [data-goto-avatar]');
+  if (!tg) return;
+  if (tg.dataset.url) return window.api.openUrl(tg.dataset.url);
+  if (tg.dataset.path) {
+    const err = await window.api.showPath(tg.dataset.path);
     if (err) toast(err);
     return;
   }
-  if (t.dataset.goto) { switchView('assets', t.dataset.goto); return; }
-  if (t.dataset.gotoAvatar) { switchView('avatars', t.dataset.gotoAvatar); return; }
-  if (t.dataset.unlink) {
+  if (tg.dataset.goto) { switchView('assets', tg.dataset.goto); return; }
+  if (tg.dataset.gotoAvatar) { switchView('avatars', tg.dataset.gotoAvatar); return; }
+  if (tg.dataset.unlink) {
     const av = db.avatars.find((a) => a.id === selectedId);
-    av.assetIds = av.assetIds.filter((id) => id !== t.dataset.unlink);
+    av.assetIds = av.assetIds.filter((id) => id !== tg.dataset.unlink);
     await save(); render();
     return;
   }
-  const act = t.dataset.act;
+  const act = tg.dataset.act;
   if (act === 'close') { selectedId = null; render(); }
   if (act === 'edit') openForm(view === 'avatars' ? 'avatar' : 'asset', selectedId);
   if (act === 'link') openLinkPicker();
   if (act === 'moveLib') {
     const a = db.assets.find((x) => x.id === selectedId);
-    if (a && confirm(`「${a.name}」のファイルを専用フォルダへ移動しますか？`) && await moveToLibrary(a)) { await save(); render(); }
+    if (a && confirm(t('「{name}」のファイルを専用フォルダへ移動しますか？', { name: a.name })) && await moveToLibrary(a)) { await save(); render(); }
   }
   if (act === 'copyList') {
     const av = db.avatars.find((a) => a.id === selectedId);
-    const text = [`【${av.name}】素体：${av.base || '-'}`]
+    const text = [`【${av.name}】${t('素体：')}${av.base || '-'}`]
       .concat(av.assetIds.map((id) => db.assets.find((x) => x.id === id)).filter(Boolean)
-        .map((a) => `・[${catOf(a.category).label}] ${a.name}${a.shop ? ' / ' + a.shop : ''}${a.url ? ' ' + a.url : ''}`))
+        .map((a) => `・[${t(catOf(a.category).label)}] ${a.name}${a.shop ? ' / ' + a.shop : ''}${a.url ? ' ' + a.url : ''}`))
       .join('\n');
     await navigator.clipboard.writeText(text);
-    toast('クリップボードにコピーしました');
+    toast(t('クリップボードにコピーしました'));
   }
 });
 
@@ -206,43 +206,43 @@ function openForm(type, id = null, preset = {}) {
 
   if (type === 'avatar') {
     m.innerHTML = `
-      <h2>${id ? 'アバターを編集' : 'アバターを追加'}</h2>
+      <h2>${id ? t('アバターを編集') : t('アバターを追加')}</h2>
       ${imgField()}
       <div class="two">
-        <div class="field"><label>名前（改変の呼び名）</label><input name="name" required value="${esc(item.name)}" placeholder="例：黒ドレス舞夜"></div>
-        <div class="field"><label>素体</label><input name="base" list="baseList" value="${esc(item.base)}" placeholder="例：舞夜"></div>
+        <div class="field"><label>${t('名前（改変の呼び名）')}</label><input name="name" required value="${esc(item.name)}" placeholder="${t('例：黒ドレス舞夜')}"></div>
+        <div class="field"><label>${t('素体')}</label><input name="base" list="baseList" value="${esc(item.base)}" placeholder="${t('例：舞夜')}"></div>
       </div>
       <datalist id="baseList">${[...new Set(db.avatars.map((a) => a.base).filter(Boolean))].map((b) => `<option value="${esc(b)}">`).join('')}</datalist>
-      <div class="field"><label>メモ（改変のポイント、Blueprint IDなど）</label><textarea name="memo">${esc(item.memo)}</textarea></div>
+      <div class="field"><label>${t('メモ（改変のポイント、Blueprint IDなど）')}</label><textarea name="memo">${esc(item.memo)}</textarea></div>
       ${formFoot(id)}`;
   } else {
     m.innerHTML = `
-      <h2>${id ? 'アセットを編集' : 'アセットを追加'}</h2>
+      <h2>${id ? t('アセットを編集') : t('アセットを追加')}</h2>
       <div class="booth-box">
-        <div class="field" style="margin:0"><label>BOOTHで商品を探す</label>
-          <div class="inline"><input id="boothKw" value="${esc(item.path ? keywordsFromFile(item.path)[0] : (item.name || ''))}" placeholder="商品名・ショップ名など">
-          <button type="button" class="ghost" data-act="boothSearch">🔍 検索</button></div></div>
+        <div class="field" style="margin:0"><label>${t('BOOTHで商品を探す')}</label>
+          <div class="inline"><input id="boothKw" value="${esc(item.path ? keywordsFromFile(item.path)[0] : (item.name || ''))}" placeholder="${t('商品名・ショップ名など')}">
+          <button type="button" class="ghost" data-act="boothSearch">${t('🔍 検索')}</button></div></div>
         <div id="boothResults"></div>
       </div>
       ${imgField()}
-      <div class="field"><label>アセット名</label><input name="name" required value="${esc(item.name)}" placeholder="例：〇〇ワンピース"></div>
+      <div class="field"><label>${t('アセット名')}</label><input name="name" required value="${esc(item.name)}" placeholder="${t('例：〇〇ワンピース')}"></div>
       <div class="two">
-        <div class="field"><label>種類</label><select name="category">${CATEGORIES.map((c) => `<option value="${c.key}" ${item.category === c.key ? 'selected' : ''}>${c.icon} ${c.label}</option>`).join('')}</select></div>
-        <div class="field"><label>ショップ名</label><input name="shop" list="shopList" value="${esc(item.shop)}"></div>
+        <div class="field"><label>${t('種類')}</label><select name="category">${CATEGORIES.map((c) => `<option value="${c.key}" ${item.category === c.key ? 'selected' : ''}>${c.icon} ${t(c.label)}</option>`).join('')}</select></div>
+        <div class="field"><label>${t('ショップ名')}</label><input name="shop" list="shopList" value="${esc(item.shop)}"></div>
       </div>
       <datalist id="shopList">${[...new Set(db.assets.map((a) => a.shop).filter(Boolean))].map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
-      <div class="field"><label>BOOTH / ショップのURL（貼って「取得」で自動入力）</label>
+      <div class="field"><label>${t('BOOTH / ショップのURL（貼って「取得」で自動入力）')}</label>
         <div class="inline"><input name="url" value="${esc(item.url)}" placeholder="https://〇〇.booth.pm/items/...">
-        <button type="button" class="ghost" data-act="boothFetchUrl">取得</button></div></div>
-      <div class="field"><label>PC上の保存場所（unitypackage・zip・フォルダ）</label>
-        <div class="inline"><input name="path" value="${esc(item.path)}" placeholder="ドラッグ&ドロップでもOK">
-          <button type="button" class="ghost" data-pick="file">ファイル</button>
-          <button type="button" class="ghost" data-pick="folder">フォルダ</button></div></div>
+        <button type="button" class="ghost" data-act="boothFetchUrl">${t('取得')}</button></div></div>
+      <div class="field"><label>${t('PC上の保存場所（unitypackage・zip・フォルダ）')}</label>
+        <div class="inline"><input name="path" value="${esc(item.path)}" placeholder="${t('ドラッグ&ドロップでもOK')}">
+          <button type="button" class="ghost" data-pick="file">${t('ファイル')}</button>
+          <button type="button" class="ghost" data-pick="folder">${t('フォルダ')}</button></div></div>
       <div class="two">
-        <div class="field"><label>対応素体</label><input name="compat" value="${esc(item.compat)}" placeholder="例：舞夜, 桔梗"></div>
-        <div class="field"><label>タグ（カンマ区切り）</label><input name="tags" value="${esc(item.tags)}" placeholder="例：黒, 地雷系"></div>
+        <div class="field"><label>${t('対応素体')}</label><input name="compat" value="${esc(item.compat)}" placeholder="${t('例：舞夜, 桔梗')}"></div>
+        <div class="field"><label>${t('タグ（カンマ区切り）')}</label><input name="tags" value="${esc(item.tags)}" placeholder="${t('例：黒, 地雷系')}"></div>
       </div>
-      <div class="field"><label>メモ</label><textarea name="memo">${esc(item.memo)}</textarea></div>
+      <div class="field"><label>${t('メモ')}</label><textarea name="memo">${esc(item.memo)}</textarea></div>
       ${formFoot(id)}`;
   }
   $('#modalBack').classList.remove('hidden');
@@ -251,17 +251,17 @@ function openForm(type, id = null, preset = {}) {
 }
 
 function imgField() {
-  return `<div class="field"><label>サムネイル画像</label><div class="img-pick">
+  return `<div class="field"><label>${t('サムネイル画像')}</label><div class="img-pick">
     <div class="prev" id="imgPrev" ${bg(modalState.image)}>${modalState.image ? '' : '🖼'}</div>
-    <div><button type="button" class="ghost" data-act="pickImg">画像を選ぶ</button>
-    ${modalState.image ? '<button type="button" class="ghost" data-act="clearImg">外す</button>' : ''}
-    <div class="hint" style="margin-top:6px">VRChatのスクショなどをドロップしてもOK</div></div></div></div>`;
+    <div><button type="button" class="ghost" data-act="pickImg">${t('画像を選ぶ')}</button>
+    ${modalState.image ? `<button type="button" class="ghost" data-act="clearImg">${t('外す')}</button>` : ''}
+    <div class="hint" style="margin-top:6px">${t('VRChatのスクショなどをドロップしてもOK')}</div></div></div></div>`;
 }
 function formFoot(id) {
   return `<div class="foot">
-    ${id ? '<button type="button" class="danger" data-act="delete">削除</button>' : ''}
-    <button type="button" class="ghost" data-act="cancel">キャンセル</button>
-    <button type="submit" class="primary">保存</button></div>`;
+    ${id ? `<button type="button" class="danger" data-act="delete">${t('削除')}</button>` : ''}
+    <button type="button" class="ghost" data-act="cancel">${t('キャンセル')}</button>
+    <button type="submit" class="primary">${t('保存')}</button></div>`;
 }
 function setModalImage(p) {
   modalState.image = p;
@@ -269,8 +269,10 @@ function setModalImage(p) {
   if (prev) { prev.style.backgroundImage = p ? `url('${imgUrl(p)}')` : ''; prev.textContent = p ? '' : '🖼'; }
 }
 function closeModal() {
-  if (modalState && modalState.type === 'settings') applySettings(db.settings);
+  const wasSettings = modalState && modalState.type === 'settings';
+  if (wasSettings) applySettings(db.settings);
   $('#modalBack').classList.add('hidden'); $('#modal').oninput = null; $('#modal').onchange = null; modalState = null;
+  if (wasSettings) { applyLanguage(); render(); }
 }
 
 $('#modal').addEventListener('click', async (e) => {
@@ -296,7 +298,7 @@ $('#modal').addEventListener('click', async (e) => {
   if (act === 'delete') {
     const isAv = modalState.type === 'avatar';
     const name = $('#modal [name=name]').value;
-    if (!confirm(`「${name}」を削除しますか？\n（PC上のファイルは消えません）`)) return;
+    if (!confirm(t('「{name}」を削除しますか？\n（PC上のファイルは消えません）', { name }))) return;
     if (isAv) db.avatars = db.avatars.filter((a) => a.id !== modalState.id);
     else {
       db.assets = db.assets.filter((a) => a.id !== modalState.id);
@@ -317,7 +319,7 @@ $('#modal').addEventListener('submit', async (e) => {
   const f = Object.fromEntries(new FormData(e.target).entries());
   if (modalState.type === 'pick') return applyLinkPicker();
   if (modalState.type === 'settings') {
-    db.settings = modalState.draft; modalState = null; closeModal(); await save(); toast('見た目を保存しました'); return;
+    db.settings = modalState.draft; modalState = null; closeModal(); await save(); applyLanguage(); render(); toast(t('設定を保存しました')); return;
   }
   const isAv = modalState.type === 'avatar';
   const listArr = isAv ? db.avatars : db.assets;
@@ -331,20 +333,20 @@ $('#modal').addEventListener('submit', async (e) => {
   if (isAv !== (view === 'avatars')) switchView(isAv ? 'avatars' : 'assets');
   selectedId = item.id;
   closeModal(); await save(); render();
-  toast('保存しました');
+  toast(t('保存しました'));
 });
 
 // ================= アセット紐づけ =================
 function openLinkPicker() {
   const av = db.avatars.find((a) => a.id === selectedId);
-  if (!db.assets.length) { toast('先に「アセット」タブでアセットを登録してください'); return; }
+  if (!db.assets.length) { toast(t('先に「アセット」タブでアセットを登録してください')); return; }
   modalState = { type: 'pick', on: new Set(av.assetIds) };
   const m = $('#modal');
   m.innerHTML = `
-    <h2>「${esc(av.name)}」に使っているアセット</h2>
-    <input type="search" id="pickSearch" placeholder="絞り込み" style="width:100%;margin-bottom:10px">
+    <h2>${t('「{name}」に使っているアセット', { name: esc(av.name) })}</h2>
+    <input type="search" id="pickSearch" placeholder="${t('絞り込み')}" style="width:100%;margin-bottom:10px">
     <div class="pick-list" id="pickList"></div>
-    <div class="foot"><button type="button" class="ghost" data-act="cancel">キャンセル</button><button type="submit" class="primary">決定</button></div>`;
+    <div class="foot"><button type="button" class="ghost" data-act="cancel">${t('キャンセル')}</button><button type="submit" class="primary">${t('決定')}</button></div>`;
   const draw = () => {
     const q = $('#pickSearch').value.toLowerCase();
     const compatFirst = (a) => (av.base && (a.compat || '').includes(av.base) ? 0 : 1);
@@ -355,7 +357,7 @@ function openLinkPicker() {
         const c = catOf(a.category);
         return `<div class="row ${modalState.on.has(a.id) ? 'on' : ''}" data-pid="${a.id}">
           <div class="mini" ${bg(a.image)}>${a.image ? '' : c.icon}</div>
-          <div class="info"><div class="n">${esc(a.name)}</div><div class="s">${c.label}${a.shop ? ' / ' + esc(a.shop) : ''}${a.compat ? '　対応：' + esc(a.compat) : ''}</div></div>
+          <div class="info"><div class="n">${esc(a.name)}</div><div class="s">${t(c.label)}${a.shop ? ' / ' + esc(a.shop) : ''}${a.compat ? '　' + t('対応：') + esc(a.compat) : ''}</div></div>
           <span>${modalState.on.has(a.id) ? '✅' : '⬜'}</span></div>`;
       }).join('');
   };
@@ -402,7 +404,7 @@ window.addEventListener('drop', async (e) => {
     return;
   }
   if (modalState) return;
-  if (IMG_EXT.test(p)) { toast('画像は追加・編集画面にドロップしてください'); return; }
+  if (IMG_EXT.test(p)) { toast(t('画像は追加・編集画面にドロップしてください')); return; }
   openForm('asset', null, { path: p, name: baseName(p), category: 'outfit' });
 });
 
@@ -444,17 +446,17 @@ async function runBoothSearch(keywords) {
   const box = $('#boothResults');
   if (!box || !modalState) return;
   const token = (modalState.boothToken = Math.random());
-  box.innerHTML = `<div class="hint booth-status">🔍 BOOTHを検索中…（${esc(keywords[0])}）</div>`;
+  box.innerHTML = `<div class="hint booth-status">${t('🔍 BOOTHを検索中…（{kw}）', { kw: esc(keywords[0]) })}</div>`;
   const r = await window.api.boothSearch(keywords, { adult: !!db.settings.includeAdult });
   if (!modalState || modalState.boothToken !== token || !$('#boothResults')) return;
-  if (!r.ok) { box.innerHTML = `<div class="hint booth-status warn">⚠ ${esc(r.error)}<br>下の欄に手入力してください。</div>`; return; }
+  if (!r.ok) { box.innerHTML = `<div class="hint booth-status warn">⚠ ${esc(r.error)}<br>${t('下の欄に手入力してください。')}</div>`; return; }
   if (!r.items.length) {
-    box.innerHTML = `<div class="hint booth-status warn">見つかりませんでした。検索ワードを変えて検索するか、BOOTHのURLを貼って「取得」、または手入力してください。</div>`;
+    box.innerHTML = `<div class="hint booth-status warn">${t('見つかりませんでした。検索ワードを変えて検索するか、BOOTHのURLを貼って「取得」、または手入力してください。')}</div>`;
     return;
   }
   showBoothItems(r.items, r.lowMatch
-    ? `商品名が一致する候補はありませんでした（「${r.keyword}」の人気順）。違う場合は検索ワードを変えるか、URLを貼って「取得」してください`
-    : `一致しそうな順に並べています：使っている商品を選んでください`);
+    ? t('商品名が一致する候補はありませんでした（「{kw}」の人気順）。違う場合は検索ワードを変えるか、URLを貼って「取得」してください', { kw: r.keyword })
+    : t('一致しそうな順に並べています：使っている商品を選んでください'));
 }
 
 function showBoothItems(items, title) {
@@ -465,19 +467,19 @@ function showBoothItems(items, title) {
         <div class="mini" style="${it.thumb ? `background-image:url('${it.thumb}')` : ''}">${it.thumb ? '' : '🛍'}</div>
         <div class="info"><div class="n" title="${esc(it.name)}">${esc(it.name)}</div>
           <div class="s">${esc(it.shop)}　${esc(it.price)}　${esc(it.category)}</div></div>
-        <button type="button" class="icon-btn" title="ブラウザで確認" data-booth-open="${esc(it.url)}">🔗</button>
-        <button type="button" class="ghost" data-booth-pick="${i}">これ</button>
+        <button type="button" class="icon-btn" title="${t('ブラウザで確認')}" data-booth-open="${esc(it.url)}">🔗</button>
+        <button type="button" class="ghost" data-booth-pick="${i}">${t('これ')}</button>
       </div>`).join('')}</div>`;
 }
 
 async function fetchBoothUrl() {
   const url = $('#modal [name=url]').value.trim();
-  if (!url) { toast('BOOTHの商品URLを貼ってください'); return; }
-  $('#boothResults').innerHTML = '<div class="hint booth-status">商品情報を取得中…</div>';
+  if (!url) { toast(t('BOOTHの商品URLを貼ってください')); return; }
+  $('#boothResults').innerHTML = `<div class="hint booth-status">${t('商品情報を取得中…')}</div>`;
   const r = await window.api.boothItem(url, { adult: !!db.settings.includeAdult });
   if (!modalState || !$('#boothResults')) return;
   if (!r.ok) { $('#boothResults').innerHTML = `<div class="hint booth-status warn">⚠ ${esc(r.error)}</div>`; return; }
-  showBoothItems([r.item], '取得した商品');
+  showBoothItems([r.item], t('取得した商品'));
   applyBoothItem(r.item);
 }
 
@@ -496,7 +498,7 @@ async function applyBoothItem(it) {
   const compat = bases.filter((b) => it.tags.includes(b) || it.name.includes(b));
   if (compat.length && !$('#modal [name=compat]').value) set('compat', compat.join(', '));
   document.querySelectorAll('.booth-item').forEach((r, i) => r.classList.toggle('on', modalState.booth[i] === it));
-  toast('BOOTHの情報を入力しました');
+  toast(t('BOOTHの情報を入力しました'));
   if (!modalState.image && it.image) {
     const p = await window.api.boothSaveImage(it.image);
     if (p && modalState) setModalImage(p);
@@ -506,11 +508,11 @@ async function applyBoothItem(it) {
 
 // ================= 専用フォルダへの移動 =================
 async function moveToLibrary(item, quiet = false) {
-  const r = await window.api.libMove({ src: item.path, root: db.settings.libraryDir, category: catOf(item.category).label, name: item.name });
+  const r = await window.api.libMove({ src: item.path, root: db.settings.libraryDir, category: t(catOf(item.category).label), name: item.name });
   if (!r.ok) { toast('⚠ ' + r.error); return false; }
-  if (r.skipped) { if (!quiet) toast('すでに専用フォルダに入っています'); return true; }
+  if (r.skipped) { if (!quiet) toast(t('すでに専用フォルダに入っています')); return true; }
   item.path = r.path;
-  setTimeout(() => toast('📦 専用フォルダに移動しました'), 600);
+  setTimeout(() => toast(t('📦 専用フォルダに移動しました')), 600);
   return true;
 }
 
@@ -521,16 +523,16 @@ function renderUpdateBar() {
   const bar = $('#updateBar');
   const u = updateState;
   if (u.status === 'progress' || u.status === 'available') {
-    bar.innerHTML = `⬇ 新しいバージョン${u.version ? ' v' + esc(u.version) : ''}をダウンロード中…${u.percent != null ? ' ' + u.percent + '%' : ''}`;
+    bar.innerHTML = t('⬇ 新しいバージョン{v}をダウンロード中…{p}', { v: u.version ? ' v' + esc(u.version) : '', p: u.percent != null ? ' ' + u.percent + '%' : '' });
     bar.classList.remove('hidden');
   } else if (u.status === 'downloaded') {
-    bar.innerHTML = `✨ v${esc(u.version)} の準備ができました <button type="button" class="primary" id="doUpdate">再起動して更新</button><button type="button" class="icon-btn" id="laterUpdate" title="あとで（終了時に更新されます）">✕</button>`;
+    bar.innerHTML = `${t('✨ v{v} の準備ができました', { v: esc(u.version) })} <button type="button" class="primary" id="doUpdate">${t('再起動して更新')}</button><button type="button" class="icon-btn" id="laterUpdate" title="${t('あとで（終了時に更新されます）')}">✕</button>`;
     bar.classList.remove('hidden');
     $('#doUpdate').onclick = () => window.api.installUpdate();
     $('#laterUpdate').onclick = () => bar.classList.add('hidden');
   } else bar.classList.add('hidden');
   const st = $('#updStatus');
-  if (st) st.textContent = { checking: '確認中…', latest: '最新版です', available: 'ダウンロード中…', progress: `ダウンロード中… ${u.percent}%`, downloaded: `v${u.version} をダウンロード済み（再起動で更新）`, error: '確認できませんでした：' + (u.message || '') }[u.status] || '';
+  if (st) st.textContent = { checking: t('確認中…'), latest: t('最新版です'), available: t('ダウンロード中…'), progress: t('ダウンロード中… {p}%', { p: u.percent }), downloaded: t('v{v} をダウンロード済み（再起動で更新）', { v: u.version }), error: t('確認できませんでした：') + (u.message || '') }[u.status] || '';
 }
 window.api.onUpdate((d) => {
   if (d.status === 'progress') updateState = { ...updateState, status: 'progress', percent: d.percent };
@@ -553,9 +555,10 @@ const COLOR_KEYS = [['bg', '背景'], ['panel', 'パネル'], ['panel2', 'パネ
 const FONTS = [
   ['Yu Gothic UI', '游ゴシック UI（標準）'], ['Meiryo', 'メイリオ'], ['BIZ UDPGothic', 'BIZ UDPゴシック'],
   ['UD Digi Kyokasho NK-R', 'UDデジタル教科書体'], ['Yu Mincho', '游明朝'], ['MS PGothic', 'MS Pゴシック'],
-  ['Segoe UI', 'Segoe UI（英字）'], ['__custom', 'その他（名前を入力）'],
+  ['Segoe UI', 'Segoe UI（英字）'], ['Malgun Gothic', 'マルゴシック（韓国語）'],
+  ['Microsoft YaHei', 'Microsoft YaHei（簡体字）'], ['Microsoft JhengHei', 'Microsoft JhengHei（繁体字）'], ['__custom', 'その他（名前を入力）'],
 ];
-const DEFAULT_SETTINGS = { theme: 'sakura', colors: {}, font: 'Yu Gothic UI', customFont: '', scale: 100, card: 190, autoMove: true, libraryDir: '', includeAdult: false };
+const DEFAULT_SETTINGS = { theme: 'sakura', colors: {}, font: 'Yu Gothic UI', customFont: '', scale: 100, card: 190, autoMove: true, libraryDir: '', includeAdult: false, lang: '' };
 
 function applySettings(st) {
   const r = document.documentElement.style;
@@ -569,64 +572,68 @@ function applySettings(st) {
 
 async function openSettings() {
   const draft = JSON.parse(JSON.stringify(db.settings));
+  draft.lang = draft.lang || I18N.getLang();
   modalState = { type: 'settings', draft, defaultLib: await window.api.libDefault(), version: await window.api.appVersion() };
   const m = $('#modal');
   const draw = () => {
     const base = THEMES[draft.theme];
     m.innerHTML = `
-      <h2>設定</h2>
-      <div class="field"><label>テーマ</label><div class="presets">
-        ${Object.entries(THEMES).map(([k, t]) => `
+      <h2>${t('設定')}</h2>
+      <div class="field"><label>${t('言語 / Language')}</label><select data-set="lang">
+        ${I18N.LANGS.map((l) => `<option value="${l.code}" ${draft.lang === l.code ? 'selected' : ''}>${l.label}</option>`).join('')}</select></div>
+      <div class="field"><label>${t('テーマ')}</label><div class="presets">
+        ${Object.entries(THEMES).map(([k, th]) => `
           <button type="button" class="preset ${draft.theme === k ? 'on' : ''}" data-theme="${k}">
-            <div class="sw"><i style="background:${t.bg}"></i><i style="background:${t.panel2}"></i><i style="background:${t.accent}"></i><i style="background:${t.accent2}"></i></div>
-            <div class="pn">${t.name}</div></button>`).join('')}
+            <div class="sw"><i style="background:${th.bg}"></i><i style="background:${th.panel2}"></i><i style="background:${th.accent}"></i><i style="background:${th.accent2}"></i></div>
+            <div class="pn">${t(th.name)}</div></button>`).join('')}
       </div></div>
-      <div class="field"><label>色を細かく変える（テーマの上書き）</label><div class="colors">
-        ${COLOR_KEYS.map(([k, l]) => `<label><input type="color" data-color="${k}" value="${draft.colors[k] || base[k]}">${l}${draft.colors[k] ? ' ✎' : ''}</label>`).join('')}
+      <div class="field"><label>${t('色を細かく変える（テーマの上書き）')}</label><div class="colors">
+        ${COLOR_KEYS.map(([k, l]) => `<label><input type="color" data-color="${k}" value="${draft.colors[k] || base[k]}">${t(l)}${draft.colors[k] ? ' ✎' : ''}</label>`).join('')}
       </div>
-      <div><button type="button" class="link" data-act="resetColors">色の上書きをリセット</button></div></div>
+      <div><button type="button" class="link" data-act="resetColors">${t('色の上書きをリセット')}</button></div></div>
       <div class="two">
-        <div class="field"><label>フォント</label><select data-set="font">
-          ${FONTS.map(([v, l]) => `<option value="${v}" ${draft.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-        <div class="field ${draft.font === '__custom' ? '' : 'hidden'}"><label>フォント名（PCに入っているもの）</label>
-          <input data-set="customFont" value="${esc(draft.customFont)}" placeholder="例：M PLUS Rounded 1c"></div>
+        <div class="field"><label>${t('フォント')}</label><select data-set="font">
+          ${FONTS.map(([v, l]) => `<option value="${v}" ${draft.font === v ? 'selected' : ''}>${t(l)}</option>`).join('')}</select></div>
+        <div class="field ${draft.font === '__custom' ? '' : 'hidden'}"><label>${t('フォント名（PCに入っているもの）')}</label>
+          <input data-set="customFont" value="${esc(draft.customFont)}" placeholder="${t('例：M PLUS Rounded 1c')}"></div>
       </div>
-      <div class="font-prev">あいうえお アセット 改変 Avatar 123 — このフォントで表示されます</div>
+      <div class="font-prev">${t('あいうえお アセット 改変 Avatar 123 — このフォントで表示されます')}</div>
       <div class="two" style="margin-top:12px">
-        <div class="field"><label>文字・UIの大きさ：<b id="scaleV">${draft.scale}%</b></label><input type="range" min="80" max="140" step="5" data-set="scale" value="${draft.scale}"></div>
-        <div class="field"><label>カードの大きさ：<b id="cardV">${draft.card}px</b></label><input type="range" min="120" max="300" step="10" data-set="card" value="${draft.card}"></div>
+        <div class="field"><label>${t('文字・UIの大きさ：')}<b id="scaleV">${draft.scale}%</b></label><input type="range" min="80" max="140" step="5" data-set="scale" value="${draft.scale}"></div>
+        <div class="field"><label>${t('カードの大きさ：')}<b id="cardV">${draft.card}px</b></label><input type="range" min="120" max="300" step="10" data-set="card" value="${draft.card}"></div>
       </div>
-      <h2 style="margin-top:18px">BOOTH検索</h2>
-      <label class="check"><input type="checkbox" data-set="includeAdult" ${draft.includeAdult ? 'checked' : ''}> R18商品も検索する（18歳以上の方のみ）</label>
-      <h2 style="margin-top:18px">ファイルの整理</h2>
-      <label class="check"><input type="checkbox" data-set="autoMove" ${draft.autoMove ? 'checked' : ''}> 追加したファイルを専用フォルダに移動する</label>
-      <div class="field" style="margin-top:8px"><label>専用フォルダ（この中に「種類 ＞ アセット名」のフォルダで整理されます）</label>
+      <h2 style="margin-top:18px">${t('BOOTH検索')}</h2>
+      <label class="check"><input type="checkbox" data-set="includeAdult" ${draft.includeAdult ? 'checked' : ''}> ${t('R18商品も検索する（18歳以上の方のみ）')}</label>
+      <h2 style="margin-top:18px">${t('ファイルの整理')}</h2>
+      <label class="check"><input type="checkbox" data-set="autoMove" ${draft.autoMove ? 'checked' : ''}> ${t('追加したファイルを専用フォルダに移動する')}</label>
+      <div class="field" style="margin-top:8px"><label>${t('専用フォルダ（この中に「種類 ＞ アセット名」のフォルダで整理されます）')}</label>
         <div class="inline"><input readonly value="${esc(draft.libraryDir || modalState.defaultLib)}">
-        <button type="button" class="ghost" data-act="pickLib">変更</button>
-        <button type="button" class="ghost" data-act="openLib">開く</button></div></div>
-      <h2 style="margin-top:18px">アップデート</h2>
-      <div class="inline-row">現在のバージョン：<b>v${esc(modalState.version)}</b>
-        <button type="button" class="ghost" data-act="checkUpdate">更新を確認</button>
+        <button type="button" class="ghost" data-act="pickLib">${t('変更')}</button>
+        <button type="button" class="ghost" data-act="openLib">${t('開く')}</button></div></div>
+      <h2 style="margin-top:18px">${t('アップデート')}</h2>
+      <div class="inline-row">${t('現在のバージョン：')}<b>v${esc(modalState.version)}</b>
+        <button type="button" class="ghost" data-act="checkUpdate">${t('更新を確認')}</button>
         <span class="hint" id="updStatus"></span></div>
-      <div class="hint" style="margin-top:6px">新しい版は起動時に自動で確認・ダウンロードされます。</div>
+      <div class="hint" style="margin-top:6px">${t('新しい版は起動時に自動で確認・ダウンロードされます。')}</div>
       <div class="foot">
-        <button type="button" class="danger" data-act="resetAll">すべて初期設定に戻す</button>
-        <button type="button" class="ghost" data-act="cancel">キャンセル</button>
-        <button type="submit" class="primary">保存</button></div>`;
+        <button type="button" class="danger" data-act="resetAll">${t('すべて初期設定に戻す')}</button>
+        <button type="button" class="ghost" data-act="cancel">${t('キャンセル')}</button>
+        <button type="submit" class="primary">${t('保存')}</button></div>`;
     applySettings(draft);
     renderUpdateBar();
   };
   modalState.draw = draw;
   m.oninput = (e) => {
-    const t = e.target;
-    if (t.dataset.color) { draft.colors[t.dataset.color] = t.value; applySettings(draft); return; }
-    const k = t.dataset.set;
+    const el = e.target;
+    if (el.dataset.color) { draft.colors[el.dataset.color] = el.value; applySettings(draft); return; }
+    const k = el.dataset.set;
     if (!k) return;
-    if (k === 'includeAdult' && t.checked && !confirm('R18商品を検索に含めます。\nあなたは18歳以上ですか？')) { t.checked = false; return; }
-    draft[k] = t.type === 'checkbox' ? t.checked : (k === 'scale' || k === 'card') ? Number(t.value) : t.value;
+    if (k === 'includeAdult' && el.checked && !confirm(t('R18商品を検索に含めます。\nあなたは18歳以上ですか？'))) { el.checked = false; return; }
+    draft[k] = el.type === 'checkbox' ? el.checked : (k === 'scale' || k === 'card') ? Number(el.value) : el.value;
     if (k === 'scale') $('#scaleV').textContent = draft.scale + '%';
     if (k === 'card') $('#cardV').textContent = draft.card + 'px';
-    if (k === 'font') draw(); else applySettings(draft);
+    if (k === 'lang') { applyLanguage(draft.lang); render(); }
+    if (k === 'font' || k === 'lang') draw(); else applySettings(draft);
   };
   m.onchange = (e) => { if (e.target.dataset.color) draw(); };
   $('#modalBack').classList.remove('hidden');
@@ -665,14 +672,28 @@ $('#openSettings').addEventListener('click', openSettings);
 $('#modalBack').addEventListener('mousedown', (e) => { if (e.target.id === 'modalBack') closeModal(); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && modalState) closeModal(); });
 
+// ================= 言語 =================
+const t = (key, vars) => I18N.t(key, vars);
+function applyLanguage(preview) {
+  const lang = I18N.setLang(preview || db.settings.lang || navigator.language);
+  window.api.setLang(lang);
+  document.documentElement.lang = lang;
+  document.title = t('VRC改変アセット管理');
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+  const cur = $('#catFilter').value;
+  $('#catFilter').innerHTML = `<option value="">${t('すべての種類')}</option>` + CATEGORIES.map((c) => `<option value="${c.key}">${c.icon} ${t(c.label)}</option>`).join('');
+  $('#catFilter').value = cur;
+}
+
 (async function init() {
-  $('#catFilter').innerHTML = '<option value="">すべての種類</option>' + CATEGORIES.map((c) => `<option value="${c.key}">${c.icon} ${c.label}</option>`).join('');
   db = await window.api.load();
   db.avatars ||= []; db.assets ||= [];
   db.avatars.forEach((a) => { a.assetIds ||= []; });
   db.settings = { ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), ...(db.settings || {}) };
   db.settings.colors ||= {};
   applySettings(db.settings);
+  applyLanguage();
   $('#verLabel').textContent = 'v' + await window.api.appVersion();
   render();
 })();

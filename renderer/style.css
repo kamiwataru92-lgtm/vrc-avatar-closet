@@ -14,7 +14,7 @@
 html, body { margin: 0; height: 100%; }
 body {
   display: flex; background: var(--bg); color: var(--text);
-  font-family: var(--font, "Yu Gothic UI"), "Meiryo", "Noto Sans JP", sans-serif; font-size: 14px;
+  font-family: var(--font, "Yu Gothic UI"), "Meiryo", "Malgun Gothic", "Microsoft YaHei", "Microsoft JhengHei", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", sans-serif; font-size: 14px;
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -26,7 +26,7 @@ button { cursor: pointer; }
   display: flex; flex-direction: column; padding: 20px 12px;
 }
 .logo { font-size: 18px; white-space: nowrap; font-weight: 800; letter-spacing: .02em; margin: 0 8px 24px; }
-.logo span { color: var(--accent); }
+.logo span + span { color: var(--accent); }
 nav { display: flex; flex-direction: column; gap: 4px; }
 .nav {
   text-align: left; background: none; border: 0; padding: 10px 12px; border-radius: 8px; color: var(--sub);
