@@ -1,0 +1,61 @@
+{
+  "name": "vrc-asset-manager",
+  "productName": "VRC改変アセット管理",
+  "version": "0.5.0",
+  "description": "VRChatの改変アバターと、使っている服・髪・メイクなどのアセットを管理するアプリ",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-packager . VRCAssetManager --platform=win32 --arch=x64 --out=dist --overwrite --ignore=^/dist",
+    "dist:win": "electron-builder --win nsis --x64",
+    "release": "electron-builder --win nsis --x64 --publish always"
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.0",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "author": "kamiwataru92-lgtm",
+  "build": {
+    "appId": "com.kamiwataru92.kaihencloset",
+    "productName": "VRC改変アセット管理",
+    "directories": {
+      "output": "dist-installer"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "KaihenCloset-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "改変クローゼット",
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kamiwataru92-lgtm",
+        "repo": "kaihen-closet",
+        "releaseType": "release"
+      }
+    ]
+  }
+}

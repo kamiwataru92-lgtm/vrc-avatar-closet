@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data:; style-src 'self' 'unsafe-inline'">
+  <title>VRC改変アセット管理</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="side">
+    <div class="logo">改変<span>クローゼット</span></div>
+    <nav>
+      <button class="nav active" data-view="avatars">アバター</button>
+      <button class="nav" data-view="assets">アセット</button>
+    </nav>
+    <div class="side-foot">
+      <button class="nav" id="openSettings">⚙ 設定</button>
+      <button class="link" id="openData">データの保存場所</button>
+      <div class="ver" id="verLabel"></div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="top">
+      <h1 id="viewTitle">アバター</h1>
+      <input id="search" type="search" placeholder="検索（名前・素体・ショップ・タグ）">
+      <select id="catFilter" class="hidden"></select>
+      <button class="primary" id="addBtn">＋ 追加</button>
+    </header>
+    <section id="list" class="grid"></section>
+    <div id="empty" class="empty hidden"></div>
+  </main>
+
+  <!-- 詳細パネル -->
+  <aside id="detail" class="detail hidden"></aside>
+
+  <!-- モーダル -->
+  <div id="modalBack" class="modal-back hidden">
+    <form id="modal" class="modal"></form>
+  </div>
+
+  <div id="updateBar" class="update-bar hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+  <div id="dropHint" class="drop-hint hidden">ここにドロップでアセット登録</div>
+
+  <script src="app.js"></script>
+</body>
+</html>
