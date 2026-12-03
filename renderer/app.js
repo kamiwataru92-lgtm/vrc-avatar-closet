@@ -432,7 +432,7 @@ function keywordsFromFile(p) {
   return [...new Set(out.filter((k) => k && k.length >= 2))].slice(0, 5);
 }
 
-const BOOTH_CAT = { '3D衣装': 'outfit', '3D装飾品': 'accessory', '3D小道具': 'gimmick', '3Dテクスチャ': 'makeup', '3Dツール・システム': 'tool', '3Dモーション・アニメーション': 'other', '3Dキャラクター': 'other' };
+const BOOTH_CAT = { '3D衣装': 'outfit', '3D髪型': 'hair', '3D装飾品': 'accessory', '3D小道具': 'gimmick', '3Dテクスチャ': 'makeup', '3Dツール・システム': 'tool', '3Dモーション・アニメーション': 'other', '3Dキャラクター': 'other' };
 function guessCategory(item) {
   const text = item.name + ' ' + item.tags.join(' ');
   if (/髪|ヘア|hair/i.test(text)) return 'hair';
@@ -452,8 +452,9 @@ async function runBoothSearch(keywords) {
     box.innerHTML = `<div class="hint booth-status warn">見つかりませんでした。検索ワードを変えて検索するか、BOOTHのURLを貼って「取得」、または手入力してください。</div>`;
     return;
   }
-  $('#boothKw').value = r.keyword;
-  showBoothItems(r.items, `「${r.keyword}」の検索結果：使っている商品を選んでください`);
+  showBoothItems(r.items, r.lowMatch
+    ? `商品名が一致する候補はありませんでした（「${r.keyword}」の人気順）。違う場合は検索ワードを変えるか、URLを貼って「取得」してください`
+    : `一致しそうな順に並べています：使っている商品を選んでください`);
 }
 
 function showBoothItems(items, title) {
@@ -482,6 +483,12 @@ async function fetchBoothUrl() {
 
 async function applyBoothItem(it) {
   if (!it || !modalState) return;
+  if (!it.full) {
+    // 検索結果には一部の情報しかないので、商品ページから詳しい情報（タグ・大きい画像）を取る
+    const r = await window.api.boothItem(it.url);
+    if (!modalState) return;
+    if (r.ok) Object.assign(it, r.item, { thumb: it.thumb || r.item.thumb, full: true });
+  }
   const set = (n, v) => { const el = $(`#modal [name=${n}]`); if (el && v) el.value = v; };
   set('name', it.name); set('shop', it.shop); set('url', it.url);
   set('category', guessCategory(it));

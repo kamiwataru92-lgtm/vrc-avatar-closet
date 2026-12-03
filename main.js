@@ -163,29 +163,68 @@ async function getItem(id) {
     category: (j.category && j.category.name) || '',
     tags: (j.tags || []).map((t) => t.name).filter(Boolean),
     image: img.original || img.resized || '',
+    full: true,
     thumb: img.resized || img.original ? await toDataUrl(img.resized || img.original) : '',
   };
 }
 
-async function searchIds(keyword) {
+const decodeHtml = (t) => String(t || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).trim();
+
+// 検索結果ページの商品カードを読み取る（商品ごとのJSON取得はしない＝速い）
+async function searchCards(keyword) {
   const html = await boothFetch(`${BOOTH}/ja/search/${encodeURIComponent(keyword)}`);
-  const ids = [];
-  for (const m of html.matchAll(/\/items\/(\d{3,})/g)) if (!ids.includes(m[1])) ids.push(m[1]);
-  return ids;
+  const cards = [];
+  for (const block of html.split(/<li class="item-card/).slice(1)) {
+    const id = (block.match(/data-product-id="(\d+)"/) || [])[1];
+    if (!id) continue;
+    const title = decodeHtml((block.match(/class="item-card__title[^"]*"[^>]*>([\s\S]*?)<\/div>/) || [])[1]);
+    const shop = decodeHtml((block.match(/class="item-card__shop-name"[^>]*>([\s\S]*?)<\/div>/) || [])[1]);
+    const cat = (block.match(/item-card__category-anchor[^>]*href="[^"]*\/browse\/([^"?]+)/) || [])[1];
+    const price = decodeHtml((block.match(/class="price[^"]*"[^>]*>([\s\S]*?)<\/div>/) || [])[1]);
+    const thumb = (block.match(/data-original="([^"]+)"/) || [])[1] || '';
+    let category = '';
+    try { category = cat ? decodeURIComponent(cat) : ''; } catch {}
+    cards.push({ id, name: title || decodeHtml((block.match(/data-product-name="([^"]*)"/) || [])[1]), shop, category, price, thumbUrl: thumb, url: `${BOOTH}/ja/items/${id}`, tags: [] });
+  }
+  if (!cards.length) for (const m of html.matchAll(/\/items\/(\d{3,})/g)) if (!cards.some((c) => c.id === m[1])) cards.push({ id: m[1], name: '', shop: '', category: '', price: '', thumbUrl: '', url: `${BOOTH}/ja/items/${m[1]}`, tags: [] });
+  return cards;
+}
+
+// ファイル名の単語が商品名・ショップ名にどれだけ含まれるか（0〜1）
+const norm = (t) => String(t || '').toLowerCase().normalize('NFKC').replace(/[\s_\-.・【】\[\]()（）「」]/g, '');
+function matchScore(card, tokens) {
+  if (!tokens.length) return 0;
+  const name = norm(card.name), shop = norm(card.shop);
+  let hit = 0, total = 0;
+  for (const t of tokens) {
+    const w = norm(t);
+    if (w.length < 2) continue;
+    total += w.length;
+    if (name.includes(w)) hit += w.length;
+    else if (shop.includes(w)) hit += w.length * 0.5;
+  }
+  return total ? hit / total : 0;
 }
 
 ipcMain.handle('booth:search', async (_e, keywords) => {
-  // keywords: 候補の検索ワード（具体的な順）。最初にヒットしたもので結果を返す
+  // keywords[0] がファイル名から作った一番具体的なワード。BOOTHは人気順なので、自分で関連度順に並べ直す
   try {
-    for (const kw of keywords) {
+    const tokens = String(keywords[0] || '').split(/\s+/).filter(Boolean);
+    const seen = new Map();
+    let usedKw = keywords[0] || '';
+    for (const kw of keywords.slice(0, 4)) {
       if (!kw || !kw.trim()) continue;
-      const ids = (await searchIds(kw.trim())).slice(0, 8);
-      if (ids.length) {
-        const items = (await Promise.all(ids.map((id) => getItem(id).catch(() => null)))).filter(Boolean);
-        if (items.length) return { ok: true, keyword: kw, items };
-      }
+      const cards = (await searchCards(kw.trim())).slice(0, 30);
+      cards.forEach((c, i) => { if (!seen.has(c.id)) seen.set(c.id, { ...c, rank: seen.size + i / 100, score: matchScore(c, tokens) }); });
+      const best = Math.max(0, ...[...seen.values()].map((c) => c.score));
+      if (best >= 0.6) { usedKw = kw; break; } // 十分一致する候補が見つかったら追加検索しない
+      usedKw = kw;
     }
-    return { ok: true, keyword: keywords[keywords.length - 1] || '', items: [] };
+    const all = [...seen.values()].sort((a, b) => b.score - a.score || a.rank - b.rank);
+    const good = all.filter((c) => c.score > 0);
+    const items = (good.length ? good : all).slice(0, 8);
+    await Promise.all(items.map(async (c) => { c.thumb = c.thumbUrl ? await toDataUrl(c.thumbUrl) : ''; }));
+    return { ok: true, keyword: usedKw, items, lowMatch: !good.length };
   } catch (e) {
     return { ok: false, error: 'BOOTHに接続できませんでした（' + e.message + '）' };
   }
