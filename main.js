@@ -144,10 +144,26 @@ const BOOTH = process.env.VRC_BOOTH_BASE || 'https://booth.pm';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
 // adult: true のときはBOOTHの年齢確認（18歳以上）を済ませた状態で取得する。設定でユーザーが自分で確認してオンにしたときだけ
-async function boothFetch(url, asBuffer = false, adult = false) {
+// BOOTH 用の専用セッション（Cookie 置き場）。手で付けた Cookie ヘッダーは送信時に捨てられるため、
+// 年齢確認の Cookie（BOOTH の「はい」ボタンと同じ adult=t）はこのセッションに保存して送る
+let boothSession = null;
+async function getBoothSession(adult) {
+  const { session } = require('electron');
+  if (!boothSession) boothSession = session.fromPartition('booth');
+  const u = new URL(BOOTH);
+  if (adult === undefined) return boothSession; // 画像取得などは年齢確認の状態を変えない
+  if (adult) {
+    await boothSession.cookies.set({ url: BOOTH, name: 'adult', value: 't', path: '/', domain: u.hostname === 'localhost' || /^\d/.test(u.hostname) ? undefined : '.' + u.hostname.replace(/^www\./, ''), expirationDate: Math.floor(Date.now() / 1000) + 86400 });
+  } else {
+    for (const c of await boothSession.cookies.get({ name: 'adult' })) await boothSession.cookies.remove(BOOTH, c.name);
+  }
+  return boothSession;
+}
+
+async function boothFetch(url, asBuffer = false, adult = undefined) {
   const headers = { 'User-Agent': UA, Referer: BOOTH + '/', 'Accept-Language': 'ja' };
-  if (adult) headers.Cookie = 'adult=t';
-  const res = await net.fetch(url, { headers });
+  const ses = await getBoothSession(adult);
+  const res = await ses.fetch(url, { headers, credentials: 'include' });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return asBuffer ? Buffer.from(await res.arrayBuffer()) : res.text();
 }
