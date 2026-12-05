@@ -174,3 +174,6 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   display: flex; align-items: center; gap: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.35);
 }
 .update-bar .primary { padding: 6px 12px; }
+
+.kono-counts { display: grid; gap: 6px; background: var(--panel2); border-radius: 10px; padding: 12px; margin: 6px 0 10px; }
+.primary:disabled { opacity: .4; cursor: default; }

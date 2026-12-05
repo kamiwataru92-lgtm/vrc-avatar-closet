@@ -304,3 +304,59 @@ ipcMain.handle('lib:move', (_e, { src, root, category, name }) => {
     return { ok: false, error: e.code === 'EBUSY' || e.code === 'EPERM' ? tr('ファイルが使用中のため移動できませんでした（Unityなどで開いていないか確認してください）') : tr('移動できませんでした（{msg}）', { msg: e.message }) };
   }
 });
+
+// ---- KonoAsset からの引き継ぎ ----
+// KonoAsset のデータフォルダ: <dataDir>/metadata/*.json（一覧）, images/（サムネ）, data/<ID>/（ファイル本体）
+function konoDefaultDir() {
+  // 設定でデータフォルダを変えている場合は preference.json の dataDirPath にある
+  const prefPath = path.join(process.env.LOCALAPPDATA || path.join(app.getPath('home'), 'AppData', 'Local'), 'dev.konoasset.app', 'preference.json');
+  try {
+    const p = JSON.parse(fs.readFileSync(prefPath, 'utf8'));
+    if (p.dataDirPath && fs.existsSync(path.join(p.dataDirPath, 'metadata'))) return p.dataDirPath;
+  } catch {}
+  const doc = path.join(app.getPath('documents'), 'KonoAsset');
+  return fs.existsSync(path.join(doc, 'metadata')) ? doc : '';
+}
+
+function readKonoFile(dir, name) {
+  const f = path.join(dir, 'metadata', name);
+  if (!fs.existsSync(f)) return [];
+  const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+  const list = Array.isArray(j) ? j : Array.isArray(j.data) ? j.data : []; // 新形式 {version, data} / 旧形式 [...]
+  return list.map((a) => {
+    const d = a.description || {};
+    const imgName = d.imageFilename || (d.imagePath ? path.basename(d.imagePath) : '');
+    const img = imgName ? path.join(dir, 'images', imgName) : '';
+    const dataPath = path.join(dir, 'data', String(a.id));
+    return {
+      id: String(a.id),
+      name: d.name || '',
+      creator: d.creator || '',
+      tags: d.tags || [],
+      memo: d.memo || '',
+      boothItemId: d.boothItemId || null,
+      category: a.category || '',
+      supportedAvatars: a.supportedAvatars || [],
+      image: img && fs.existsSync(img) ? img : '',
+      path: fs.existsSync(dataPath) ? dataPath : '',
+      createdAt: d.createdAt || null,
+    };
+  });
+}
+
+ipcMain.handle('kono:detect', () => konoDefaultDir());
+ipcMain.handle('kono:read', (_e, dir) => {
+  try {
+    if (!dir || !fs.existsSync(path.join(dir, 'metadata'))) return { ok: false, error: tr('KonoAssetのデータが見つかりません（metadata フォルダがありません）') };
+    return {
+      ok: true,
+      dir,
+      avatars: readKonoFile(dir, 'avatars.json'),
+      wearables: readKonoFile(dir, 'avatarWearables.json'),
+      worldObjects: readKonoFile(dir, 'worldObjects.json'),
+      others: readKonoFile(dir, 'otherAssets.json'),
+    };
+  } catch (e) {
+    return { ok: false, error: tr('KonoAssetのデータを読み込めませんでした（{msg}）', { msg: e.message }) };
+  }
+});

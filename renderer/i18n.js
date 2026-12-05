@@ -208,6 +208,24 @@
     '移動できませんでした（{msg}）': ['Couldn’t move ({msg})', '이동하지 못했습니다 ({msg})', '无法移动（{msg}）', '無法移動（{msg}）'],
     'インストール版でのみ使えます': ['Only available in the installed version', '설치판에서만 사용할 수 있습니다', '仅安装版可用', '僅安裝版可用'],
     '更新機能を読み込めませんでした': ['Couldn’t load the updater', '업데이트 기능을 불러오지 못했습니다', '无法加载更新功能', '無法載入更新功能'],
+    // --- KonoAsset 引き継ぎ ---
+    'アバター素体': ['Base avatar', '아바타 베이스', '模型素体', '模型素體'],
+    '引き継ぎ': ['Import', '가져오기', '迁移', '遷移'],
+    'KonoAssetから取り込む': ['Import from KonoAsset', 'KonoAsset에서 가져오기', '从 KonoAsset 导入', '從 KonoAsset 匯入'],
+    'KonoAssetから引き継ぐ': ['Import from KonoAsset', 'KonoAsset에서 가져오기', '从 KonoAsset 迁移', '從 KonoAsset 遷移'],
+    'KonoAssetのデータフォルダ': ['KonoAsset data folder', 'KonoAsset 데이터 폴더', 'KonoAsset 数据文件夹', 'KonoAsset 資料資料夾'],
+    '見つかりませんでした。KonoAssetのデータフォルダ（metadata フォルダが入っている場所）を選んでください。': ['Not found. Choose the KonoAsset data folder (the one that contains the “metadata” folder).', '찾을 수 없습니다. KonoAsset 데이터 폴더(metadata 폴더가 들어 있는 곳)를 선택해 주세요.', '没有找到。请选择 KonoAsset 的数据文件夹（包含 metadata 文件夹的位置）。', '找不到。請選擇 KonoAsset 的資料資料夾（包含 metadata 資料夾的位置）。'],
+    'アバター素体：{n}件': ['Base avatars: {n}', '아바타 베이스: {n}개', '模型素体：{n} 个', '模型素體：{n} 個'],
+    '衣装・髪・アクセなど：{n}件': ['Outfits, hair, accessories, etc.: {n}', '의상·헤어·액세서리 등: {n}개', '服装・发型・饰品等：{n} 个', '服裝・髮型・飾品等：{n} 個'],
+    'その他：{n}件': ['Other: {n}', '기타: {n}개', '其他：{n} 个', '其他：{n} 個'],
+    'ワールド用アセットも取り込む': ['Also import world assets', '월드용 에셋도 가져오기', '也导入世界用素材', '也匯入世界用素材'],
+    '取り込み済みのもの（{n}件）はスキップします': ['{n} already imported item(s) will be skipped', '이미 가져온 항목({n}개)은 건너뜁니다', '已导入的 {n} 个将被跳过', '已匯入的 {n} 個將被略過'],
+    'ファイル本体はKonoAssetのフォルダに置いたまま、その場所を登録します。': ['Files stay in the KonoAsset folder; only their location is registered.', '파일 본체는 KonoAsset 폴더에 그대로 두고 위치만 등록합니다.', '文件本体保留在 KonoAsset 文件夹中，只登记其位置。', '檔案本體保留在 KonoAsset 資料夾中，只登錄其位置。'],
+    '取り込む': ['Import', '가져오기', '导入', '匯入'],
+    '取り込み中… {i}/{n}': ['Importing… {i}/{n}', '가져오는 중… {i}/{n}', '导入中… {i}/{n}', '匯入中… {i}/{n}'],
+    '{n}件を取り込みました': ['Imported {n} item(s)', '{n}개를 가져왔습니다', '已导入 {n} 个', '已匯入 {n} 個'],
+    'KonoAssetのデータが見つかりません（metadata フォルダがありません）': ['KonoAsset data not found (no “metadata” folder)', 'KonoAsset 데이터를 찾을 수 없습니다 (metadata 폴더 없음)', '找不到 KonoAsset 数据（没有 metadata 文件夹）', '找不到 KonoAsset 資料（沒有 metadata 資料夾）'],
+    'KonoAssetのデータを読み込めませんでした（{msg}）': ['Couldn’t read KonoAsset data ({msg})', 'KonoAsset 데이터를 읽지 못했습니다 ({msg})', '无法读取 KonoAsset 数据（{msg}）', '無法讀取 KonoAsset 資料（{msg}）'],
   };
   const IDX = { en: 0, ko: 1, 'zh-CN': 2, 'zh-TW': 3 };
   let lang = 'ja';

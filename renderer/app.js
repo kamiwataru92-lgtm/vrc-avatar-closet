@@ -1,6 +1,7 @@
 'use strict';
 
 const CATEGORIES = [
+  { key: 'base', label: 'アバター素体', color: '#ffd36b', icon: '🧍' },
   { key: 'outfit', label: '衣装', color: '#ff7ab6', icon: '👗' },
   { key: 'hair', label: '髪', color: '#ffb46b', icon: '💇' },
   { key: 'makeup', label: 'メイク・テクスチャ', color: '#c77dff', icon: '💄' },
@@ -318,6 +319,7 @@ $('#modal').addEventListener('submit', async (e) => {
   if (!modalState) return;
   const f = Object.fromEntries(new FormData(e.target).entries());
   if (modalState.type === 'pick') return applyLinkPicker();
+  if (modalState.type === 'kono') return runKonoImport();
   if (modalState.type === 'settings') {
     db.settings = modalState.draft; modalState = null; closeModal(); await save(); applyLanguage(); render(); toast(t('設定を保存しました')); return;
   }
@@ -517,6 +519,117 @@ async function moveToLibrary(item, quiet = false) {
 }
 
 
+
+// ================= KonoAsset からの引き継ぎ =================
+// KonoAsset の「カテゴリ」は自由入力なので、名前から近い種類を推測する
+function mapKonoCategory(kind, cat, name) {
+  if (kind === 'avatar') return 'base';
+  const text = `${cat} ${name}`;
+  if (/髪|ヘア|hair/i.test(text)) return 'hair';
+  if (/メイク|テクスチャ|ネイル|瞳|make\s?up|texture|nail/i.test(text)) return 'makeup';
+  if (/衣装|服|ドレス|コート|水着|スカート|靴|outfit|cloth|dress|wear/i.test(text)) return 'outfit';
+  if (/アクセ|装飾|ピアス|メガネ|眼鏡|帽子|accessor|glasses|hat/i.test(text)) return 'accessory';
+  if (/シェーダー|ツール|スクリプト|shader|tool|script|editor/i.test(text)) return 'tool';
+  if (/ギミック|小物|プロップ|gimmick|prop/i.test(text)) return 'gimmick';
+  return kind === 'wearable' ? 'outfit' : 'other';
+}
+
+async function openKonoImport(dir) {
+  dir = dir || (await window.api.konoDetect());
+  modalState = { type: 'kono', dir, data: null, includeWorld: false };
+  const m = $('#modal');
+  const draw = () => {
+    const st = modalState;
+    const d = st.data;
+    const done = new Set(db.assets.map((a) => a.konoId).filter(Boolean));
+    const pick = d ? [...d.avatars, ...d.wearables, ...d.others, ...(st.includeWorld ? d.worldObjects : [])] : [];
+    const fresh = pick.filter((x) => !done.has(x.id));
+    st.fresh = fresh;
+    m.innerHTML = `
+      <h2>${t('KonoAssetから引き継ぐ')}</h2>
+      <div class="field"><label>${t('KonoAssetのデータフォルダ')}</label>
+        <div class="inline"><input readonly value="${esc(st.dir || '')}">
+        <button type="button" class="ghost" data-act="konoPick">${t('変更')}</button></div></div>
+      ${!st.dir ? `<div class="hint booth-status warn">${t('見つかりませんでした。KonoAssetのデータフォルダ（metadata フォルダが入っている場所）を選んでください。')}</div>` : ''}
+      ${st.error ? `<div class="hint booth-status warn">⚠ ${esc(st.error)}</div>` : ''}
+      ${d ? `
+        <div class="kono-counts">
+          <div>🧍 ${t('アバター素体：{n}件', { n: d.avatars.length })}</div>
+          <div>👗 ${t('衣装・髪・アクセなど：{n}件', { n: d.wearables.length })}</div>
+          <div>📦 ${t('その他：{n}件', { n: d.others.length })}</div>
+          <label class="check"><input type="checkbox" data-kono="world" ${st.includeWorld ? 'checked' : ''}> 🏠 ${t('ワールド用アセットも取り込む')}（${d.worldObjects.length}）</label>
+        </div>
+        ${pick.length - fresh.length ? `<div class="hint">${t('取り込み済みのもの（{n}件）はスキップします', { n: pick.length - fresh.length })}</div>` : ''}
+        <div class="hint" style="margin-top:6px">${t('ファイル本体はKonoAssetのフォルダに置いたまま、その場所を登録します。')}</div>
+        <div class="hint" id="konoProgress"></div>` : ''}
+      <div class="foot">
+        <button type="button" class="ghost" data-act="cancel">${t('キャンセル')}</button>
+        <button type="submit" class="primary" ${fresh.length ? '' : 'disabled'}>${t('取り込む')}${fresh.length ? `（${fresh.length}）` : ''}</button></div>`;
+  };
+  const load = async () => {
+    modalState.data = null; modalState.error = '';
+    if (modalState.dir) {
+      const r = await window.api.konoRead(modalState.dir);
+      if (!modalState || modalState.type !== 'kono') return;
+      if (r.ok) modalState.data = r; else modalState.error = r.error;
+    }
+    draw();
+  };
+  modalState.draw = draw;
+  m.onchange = (e) => { if (e.target.dataset.kono === 'world') { modalState.includeWorld = e.target.checked; draw(); } };
+  $('#modalBack').classList.remove('hidden');
+  draw();
+  await load();
+  modalState.load = load;
+}
+
+$('#modal').addEventListener('click', async (e) => {
+  if (!modalState || modalState.type !== 'kono') return;
+  const b = e.target.closest('button');
+  if (b && b.dataset.act === 'konoPick') {
+    const p = await window.api.pickPath('folder');
+    if (p && modalState && modalState.type === 'kono') { modalState.dir = p; await modalState.load(); }
+  }
+});
+
+async function runKonoImport() {
+  const st = modalState;
+  const d = st.data;
+  const kindOf = new Map();
+  d.avatars.forEach((x) => kindOf.set(x.id, 'avatar'));
+  d.wearables.forEach((x) => kindOf.set(x.id, 'wearable'));
+  d.worldObjects.forEach((x) => kindOf.set(x.id, 'world'));
+  d.others.forEach((x) => kindOf.set(x.id, 'other'));
+  $('#modal [type=submit]').disabled = true;
+  let n = 0;
+  for (const x of st.fresh) {
+    const prog = $('#konoProgress');
+    if (prog) prog.textContent = t('取り込み中… {i}/{n}', { i: n + 1, n: st.fresh.length });
+    const kind = kindOf.get(x.id);
+    const image = x.image ? await window.api.storeImage(x.image) : '';
+    db.assets.push({
+      id: uid(),
+      konoId: x.id,
+      name: x.name,
+      category: mapKonoCategory(kind, x.category, x.name),
+      shop: x.creator,
+      url: x.boothItemId ? `https://booth.pm/ja/items/${x.boothItemId}` : '',
+      path: x.path,
+      image: image || '',
+      compat: x.supportedAvatars.join(', '),
+      tags: [...(kind === 'world' ? ['World'] : []), ...(x.category ? [x.category] : []), ...x.tags].join(', '),
+      memo: x.memo,
+      createdAt: x.createdAt || Date.now(),
+      updatedAt: Date.now(),
+    });
+    n++;
+  }
+  await save();
+  closeModal();
+  switchView('assets');
+  toast(t('{n}件を取り込みました', { n }));
+}
+
 // ================= 自動アップデート =================
 let updateState = { status: 'idle' };
 function renderUpdateBar() {
@@ -610,6 +723,8 @@ async function openSettings() {
         <div class="inline"><input readonly value="${esc(draft.libraryDir || modalState.defaultLib)}">
         <button type="button" class="ghost" data-act="pickLib">${t('変更')}</button>
         <button type="button" class="ghost" data-act="openLib">${t('開く')}</button></div></div>
+      <h2 style="margin-top:18px">${t('引き継ぎ')}</h2>
+      <button type="button" class="ghost" data-act="konoImport">${t('KonoAssetから取り込む')}</button>
       <h2 style="margin-top:18px">${t('アップデート')}</h2>
       <div class="inline-row">${t('現在のバージョン：')}<b>v${esc(modalState.version)}</b>
         <button type="button" class="ghost" data-act="checkUpdate">${t('更新を確認')}</button>
@@ -653,6 +768,7 @@ $('#modal').addEventListener('click', (e) => {
     updateState = { status: 'checking' }; renderUpdateBar();
     window.api.checkUpdate().then((r) => { if (!r.ok) { updateState = { status: 'error', message: r.error }; renderUpdateBar(); } });
   }
+  if (b.dataset.act === 'konoImport') { closeModal(); openKonoImport(); return; }
   if (b.dataset.act === 'resetAll') { Object.assign(d, JSON.parse(JSON.stringify(DEFAULT_SETTINGS))); modalState.draw(); }
 });
 
