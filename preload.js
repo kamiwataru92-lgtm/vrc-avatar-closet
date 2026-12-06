@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('api', {
   onUpdate: (cb) => ipcRenderer.on('update:status', (_e, d) => cb(d)),
   konoDetect: () => ipcRenderer.invoke('kono:detect'),
   konoRead: (dir) => ipcRenderer.invoke('kono:read', dir),
+  saveUnityScript: () => ipcRenderer.invoke('unity:saveScript'),
   // ドラッグ&ドロップされたファイルの実パス
   filePath: (file) => webUtils.getPathForFile(file),
 });

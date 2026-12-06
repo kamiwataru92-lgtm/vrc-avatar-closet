@@ -376,3 +376,20 @@ ipcMain.handle('kono:read', (_e, dir) => {
     return { ok: false, error: tr('KonoAssetのデータを読み込めませんでした（{msg}）', { msg: e.message }) };
   }
 });
+
+// ---- Unity 用シェイプキースクリプトの書き出し ----
+ipcMain.handle('unity:saveScript', async () => {
+  const r = await dialog.showOpenDialog({ title: tr('Unityプロジェクトのフォルダを選択'), properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  let dir = r.filePaths[0];
+  if (fs.existsSync(path.join(dir, 'Assets'))) dir = path.join(dir, 'Assets', 'Editor');
+  else if (path.basename(dir) === 'Assets') dir = path.join(dir, 'Editor');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const dest = path.join(dir, 'KaihenClosetShapeKeys.cs');
+    fs.copyFileSync(path.join(__dirname, 'renderer', 'unity', 'KaihenClosetShapeKeys.cs'), dest);
+    return { ok: true, path: dest };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});

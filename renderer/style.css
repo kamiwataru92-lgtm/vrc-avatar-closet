@@ -177,3 +177,18 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 
 .kono-counts { display: grid; gap: 6px; background: var(--panel2); border-radius: 10px; padding: 12px; margin: 6px 0 10px; }
 .primary:disabled { opacity: .4; cursor: default; }
+
+/* シェイプキー */
+.shape-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.shape-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.shape-tabs button { background: none; border: 0; padding: 6px 12px; color: var(--sub); border-bottom: 2px solid transparent; }
+.shape-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.shape-list { max-height: 240px; overflow-y: auto; }
+.shape-row { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.shape-row input { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; outline: none; }
+.shape-row .sk-name { flex: 1; min-width: 0; }
+.shape-row .sk-val { width: 80px; }
+.shape-view { display: grid; grid-template-columns: 1fr; gap: 2px; font-size: 12px; max-height: 200px; overflow-y: auto; }
+.shape-view div { display: flex; justify-content: space-between; gap: 8px; background: var(--panel2); border-radius: 6px; padding: 3px 8px; }
+.shape-view span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub); }
+.detail h3 span { display: flex; gap: 4px; align-items: center; }
