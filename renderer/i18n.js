@@ -251,6 +251,16 @@
     'Unityで「シェイプキーを貼り付け」すると反映できます': ['Apply it in Unity with “Paste Shape Keys”', 'Unity에서 「셰이프 키 붙여넣기」로 적용할 수 있습니다', '在 Unity 中用「粘贴形态键」即可套用', '在 Unity 中用「貼上形態鍵」即可套用'],
     'テキストでコピー': ['Copy as text', '텍스트로 복사', '以文本复制', '以文字複製'],
     'Unityプロジェクトのフォルダを選択': ['Choose your Unity project folder', 'Unity 프로젝트 폴더 선택', '选择 Unity 项目文件夹', '選擇 Unity 專案資料夾'],
+    // --- 改変アバターの保存データ ---
+    'unitypackage（改変後のアバターの保存データ）': ['unitypackage (backup of the edited avatar)', 'unitypackage (개변 후 아바타 백업)', 'unitypackage（换装后模型的备份）', 'unitypackage（換裝後模型的備份）'],
+    'Unityプロジェクトのフォルダ（任意）': ['Unity project folder (optional)', 'Unity 프로젝트 폴더 (선택)', 'Unity 项目文件夹（可选）', 'Unity 專案資料夾（選填）'],
+    '例：C:\\VRC\\MyAvatarProject': ['e.g. C:\\VRC\\MyAvatarProject', '예: C:\\VRC\\MyAvatarProject', '例：C:\\VRC\\MyAvatarProject', '例：C:\\VRC\\MyAvatarProject'],
+    '改変アバター': ['Edited avatars', '개변 아바타', '换装模型', '換裝模型'],
+    '保存データ': ['Saved data', '저장 데이터', '保存的数据', '儲存的資料'],
+    'Unityプロジェクト': ['Unity project', 'Unity 프로젝트', 'Unity 项目', 'Unity 專案'],
+    '計算中…': ['Calculating…', '계산 중…', '计算中…', '計算中…'],
+    'unitypackageを別のプロジェクトに読み込んで問題がないことを確認できたら、このUnityプロジェクトは削除して容量を空けられます。': ['Once you’ve confirmed the unitypackage imports fine into another project, you can delete this Unity project to free up space.', 'unitypackage를 다른 프로젝트에 불러와 문제가 없는 것을 확인했다면, 이 Unity 프로젝트를 삭제해 용량을 확보할 수 있습니다.', '确认 unitypackage 导入其他项目没有问题后，就可以删除这个 Unity 项目来释放空间。', '確認 unitypackage 匯入其他專案沒有問題後，就可以刪除這個 Unity 專案來釋放空間。'],
+    'Unityでアバターを右クリック →「Kaihen Closet」→「改変アバターをunitypackageで保存」で書き出せます。': ['In Unity, right-click your avatar → “Kaihen Closet” → “Export Avatar” to create it.', 'Unity에서 아바타를 우클릭 →「Kaihen Closet」→「개변 아바타를 unitypackage로 저장」으로 내보낼 수 있습니다.', '在 Unity 中右键点击模型 →「Kaihen Closet」→「将换装模型保存为 unitypackage」即可导出。', '在 Unity 中右鍵點擊模型 →「Kaihen Closet」→「將換裝模型儲存為 unitypackage」即可匯出。'],
   };
   const IDX = { en: 0, ko: 1, 'zh-CN': 2, 'zh-TW': 3 };
   let lang = 'ja';

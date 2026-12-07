@@ -1,7 +1,7 @@
 {
   "name": "vrc-asset-manager",
   "productName": "VRC改変アセット管理",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "VRChatの改変アバターと、使っている服・髪・メイクなどのアセットを管理するアプリ",
   "main": "main.js",
   "scripts": {

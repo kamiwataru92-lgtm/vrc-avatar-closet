@@ -147,6 +147,7 @@ async function renderDetail() {
         <button type="button" class="ghost" data-act="edit">${t('編集')}</button>
         <button type="button" class="ghost" data-act="copyList">${t('使用アセットをコピー')}</button>
       </div>
+      ${storageDetail(item)}
       ${shapeKeysDetail(item)}
       <h3>${t('使っているアセット（{n}）', { n: assets.length })}<button type="button" class="ghost" data-act="link">${t('＋ 紐づけ')}</button></h3>
       ${groups.length ? groups.map((g) => `
@@ -220,6 +221,11 @@ $('#detail').addEventListener('click', async (e) => {
     const a = db.assets.find((x) => x.id === selectedId);
     if (a && confirm(t('「{name}」のファイルを専用フォルダへ移動しますか？', { name: a.name })) && await moveToLibrary(a)) { await save(); render(); }
   }
+  if (act === 'moveAvPkg') {
+    const av = db.avatars.find((a) => a.id === selectedId);
+    if (av && confirm(t('「{name}」のファイルを専用フォルダへ移動しますか？', { name: av.name })) && await moveAvatarPackage(av)) { await save(); render(); }
+    return;
+  }
   if (act === 'copyShapes' || act === 'copyShapesText') {
     const av = db.avatars.find((a) => a.id === selectedId);
     const text = act === 'copyShapes' ? shapeKeysToUnityJson(av.shapeKeys || []) : (av.shapeKeys || []).map((k) => `${k.name}\t${k.value}`).join('\n');
@@ -268,6 +274,13 @@ function openForm(type, id = null, preset = {}) {
         <div class="field"><label>${t('体の素体')}</label><input name="bodyBase" list="baseList" value="${esc(item.bodyBase)}" placeholder="${t('例：桔梗')}"></div>
       </div>
       <datalist id="baseList">${allBases().map((b) => `<option value="${esc(b)}">`).join('')}</datalist>
+      <div class="field"><label>${t('unitypackage（改変後のアバターの保存データ）')}</label>
+        <div class="inline"><input name="packagePath" value="${esc(item.packagePath)}" placeholder="${t('ドラッグ&ドロップでもOK')}">
+          <button type="button" class="ghost" data-pick-av="packagePath">${t('ファイル')}</button></div>
+        <div class="hint" style="margin-top:4px">${t('Unityでアバターを右クリック →「Kaihen Closet」→「改変アバターをunitypackageで保存」で書き出せます。')} <button type="button" class="link" data-sk="script">${t('Unity用スクリプトを入れる')}</button></div></div>
+      <div class="field"><label>${t('Unityプロジェクトのフォルダ（任意）')}</label>
+        <div class="inline"><input name="projectPath" value="${esc(item.projectPath)}" placeholder="${t('例：C:\\VRC\\MyAvatarProject')}">
+          <button type="button" class="ghost" data-pick-av="projectPath">${t('フォルダ')}</button></div></div>
       <div class="field"><label>${t('シェイプキー')}</label><div id="shapeEditor"></div></div>
       <div class="field"><label>${t('メモ（改変のポイント、Blueprint IDなど）')}</label><textarea name="memo">${esc(item.memo)}</textarea></div>
       ${formFoot(id)}`;
@@ -394,12 +407,58 @@ $('#modal').addEventListener('submit', async (e) => {
     item.shapeKeys = (modalState.shapeKeys || []).filter((k) => k.name && k.name.trim()).map((k) => ({ ...k, name: k.name.trim(), value: Number(k.value) || 0 }));
   }
   if (!isAv && db.settings.autoMove && item.path) await moveToLibrary(item, true);
+  if (isAv && db.settings.autoMove && item.packagePath) await moveAvatarPackage(item, true);
   if (isAv !== (view === 'avatars')) switchView(isAv ? 'avatars' : 'assets');
   selectedId = item.id;
   closeModal(); await save(); render();
   toast(t('保存しました'));
 });
 
+
+
+// ================= 改変アバターの保存データ（unitypackage / Unityプロジェクト） =================
+async function moveAvatarPackage(av, quiet = false) {
+  const r = await window.api.libMove({ src: av.packagePath, root: db.settings.libraryDir, category: t('改変アバター'), name: av.name });
+  if (!r.ok) { toast('⚠ ' + r.error); return false; }
+  if (r.skipped) { if (!quiet) toast(t('すでに専用フォルダに入っています')); return true; }
+  av.packagePath = r.path;
+  setTimeout(() => toast(t('📦 専用フォルダに移動しました')), 600);
+  return true;
+}
+function fmtBytes(n) {
+  if (n == null) return '';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return `${n.toFixed(n < 10 && i ? 1 : 0)} ${u[i]}`;
+}
+const sizeCache = new Map();
+async function fillSizes() {
+  for (const el of document.querySelectorAll('[data-size-of]')) {
+    const p = el.dataset.sizeOf;
+    if (!sizeCache.has(p)) sizeCache.set(p, window.api.sizeOf(p));
+    const r = await sizeCache.get(p);
+    if (el.isConnected) el.textContent = r.ok ? fmtBytes(r.bytes) : '—';
+  }
+}
+function storageDetail(av) {
+  if (!av.packagePath && !av.projectPath) return '';
+  const name = (p) => esc(p.split(/[\\/]/).pop());
+  setTimeout(fillSizes, 0);
+  return `<h3>${t('保存データ')}</h3>
+    ${av.packagePath ? `<div class="row">
+      <div class="mini">📦</div>
+      <div class="info"><div class="n" title="${esc(av.packagePath)}">${name(av.packagePath)}</div><div class="s">unitypackage・<span data-size-of="${esc(av.packagePath)}">…</span></div></div>
+      <button type="button" class="icon-btn" title="${t('フォルダを開く')}" data-path="${esc(av.packagePath)}">📁</button>
+      <button type="button" class="icon-btn" title="${t('📦 専用フォルダへ移動')}" data-act="moveAvPkg">📦</button>
+    </div>` : ''}
+    ${av.projectPath ? `<div class="row">
+      <div class="mini">🗂</div>
+      <div class="info"><div class="n" title="${esc(av.projectPath)}">${name(av.projectPath)}</div><div class="s">${t('Unityプロジェクト')}・<span data-size-of="${esc(av.projectPath)}">${t('計算中…')}</span></div></div>
+      <button type="button" class="icon-btn" title="${t('フォルダを開く')}" data-path="${esc(av.projectPath)}">📁</button>
+    </div>
+    ${av.packagePath ? `<div class="hint">${t('unitypackageを別のプロジェクトに読み込んで問題がないことを確認できたら、このUnityプロジェクトは削除して容量を空けられます。')}</div>` : ''}` : ''}`;
+}
 
 // ================= シェイプキー編集（アバターのフォーム内） =================
 function drawShapeEditor() {
@@ -445,6 +504,11 @@ $('#modal').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const st = modalState;
+  if (b.dataset.pickAv) {
+    const p = await window.api.pickPath(b.dataset.pickAv === 'projectPath' ? 'folder' : 'file');
+    if (p) $(`#modal [name=${b.dataset.pickAv}]`).value = p;
+    return;
+  }
   if (b.dataset.skTab) { st.shapeTab = b.dataset.skTab; drawShapeEditor(); }
   if (b.dataset.skDel != null) { st.shapeKeys.splice(Number(b.dataset.skDel), 1); drawShapeEditor(); }
   if (b.dataset.skMove != null) { const k = st.shapeKeys[Number(b.dataset.skMove)]; k.group = k.group === 'face' ? 'body' : 'face'; drawShapeEditor(); }
@@ -551,6 +615,10 @@ window.addEventListener('drop', async (e) => {
   if (!p) return;
   if (modalState && modalState.type !== 'pick') {
     if (IMG_EXT.test(p)) { const stored = await window.api.storeImage(p); if (stored) setModalImage(stored); }
+    else if (modalState.type === 'avatar') {
+      if (/\.unitypackage$/i.test(p)) { $('#modal [name=packagePath]').value = p; if (!$('#modal [name=name]').value) $('#modal [name=name]').value = baseName(p); }
+      else if (await window.api.isDir(p)) $('#modal [name=projectPath]').value = p;
+    }
     else if (modalState.type === 'asset') {
       $('#modal [name=path]').value = p;
       if (!$('#modal [name=name]').value) $('#modal [name=name]').value = baseName(p);
@@ -560,6 +628,8 @@ window.addEventListener('drop', async (e) => {
   }
   if (modalState) return;
   if (IMG_EXT.test(p)) { toast(t('画像は追加・編集画面にドロップしてください')); return; }
+  // アバター画面に unitypackage を落としたら「改変アバター」として登録
+  if (view === 'avatars' && /\.unitypackage$/i.test(p)) { openForm('avatar', null, { packagePath: p, name: baseName(p) }); return; }
   openForm('asset', null, { path: p, name: baseName(p), category: 'outfit' });
 });
 

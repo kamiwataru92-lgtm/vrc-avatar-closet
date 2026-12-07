@@ -393,3 +393,22 @@ ipcMain.handle('unity:saveScript', async () => {
     return { ok: false, error: e.message };
   }
 });
+
+// ---- 容量の計算（ファイル・フォルダ） ----
+async function sizeOf(p, deadline) {
+  const st = await fs.promises.lstat(p);
+  if (!st.isDirectory()) return st.size;
+  let total = 0;
+  for (const ent of await fs.promises.readdir(p, { withFileTypes: true })) {
+    if (Date.now() > deadline) throw new Error('timeout');
+    if (ent.isSymbolicLink()) continue;
+    try { total += await sizeOf(path.join(p, ent.name), deadline); } catch (e) { if (e.message === 'timeout') throw e; }
+  }
+  return total;
+}
+ipcMain.handle('fs:size', async (_e, p) => {
+  if (!p || !fs.existsSync(p)) return { ok: false };
+  try { return { ok: true, bytes: await sizeOf(p, Date.now() + 60000) }; }
+  catch { return { ok: false }; }
+});
+ipcMain.handle('fs:isDir', (_e, p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } });

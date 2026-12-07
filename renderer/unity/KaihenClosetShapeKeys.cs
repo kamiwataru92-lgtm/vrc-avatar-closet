@@ -1,6 +1,6 @@
-// 改変クローゼット（Kaihen Closet）用：シェイプキーのコピー／貼り付け
+// 改変クローゼット（Kaihen Closet）用：シェイプキーのコピー／貼り付け、改変アバターの unitypackage 書き出し
 // このファイルを Unity プロジェクトの Assets/Editor フォルダに入れてください。
-// 使い方：Hierarchy でアバターを右クリック →「Kaihen Closet」→ コピー / 貼り付け
+// 使い方：Hierarchy でアバターを右クリック →「Kaihen Closet」→ コピー / 貼り付け / unitypackageで保存
 //        （メニューの Tools →「Kaihen Closet」からも使えます）
 #if UNITY_EDITOR
 using System;
@@ -97,6 +97,49 @@ public static class KaihenClosetShapeKeys
         string msg = $"{applied} 個のシェイプキーを反映しました。\nApplied {applied} shape keys.";
         if (missing.Count > 0) msg += $"\n\n見つからなかったもの / Not found ({missing.Count}):\n" + string.Join(", ", missing.Take(20)) + (missing.Count > 20 ? " …" : "");
         EditorUtility.DisplayDialog("Kaihen Closet", msg, "OK");
+    }
+    // ---- 改変アバターを unitypackage で保存 ----
+    // シーン上のアバターを Prefab にして、使っているモデル・マテリアル・テクスチャなどを一緒に書き出す。
+    // VCC で入れるツール（Packages フォルダ）やスクリプトは含めない（読み込み先で入れ直す）。
+    [MenuItem("GameObject/Kaihen Closet/改変アバターをunitypackageで保存 (Export Avatar)", false, 22)]
+    [MenuItem("Tools/Kaihen Closet/改変アバターをunitypackageで保存 (Export Avatar)")]
+    static void ExportAvatar()
+    {
+        var go = Target();
+        if (go == null) return;
+        string safeName = string.Join("_", go.name.Split(System.IO.Path.GetInvalidFileNameChars()));
+        string prefabPath;
+        if (PrefabUtility.IsPartOfPrefabAsset(go))
+        {
+            prefabPath = AssetDatabase.GetAssetPath(go);
+        }
+        else
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/KaihenCloset")) AssetDatabase.CreateFolder("Assets", "KaihenCloset");
+            prefabPath = AssetDatabase.GenerateUniqueAssetPath($"Assets/KaihenCloset/{safeName}.prefab");
+            bool ok;
+            PrefabUtility.SaveAsPrefabAsset(go, prefabPath, out ok);
+            if (!ok)
+            {
+                EditorUtility.DisplayDialog("Kaihen Closet", "Prefab の作成に失敗しました。\nFailed to create a prefab.", "OK");
+                return;
+            }
+        }
+        var deps = AssetDatabase.GetDependencies(prefabPath, true)
+            .Where(p => p.StartsWith("Assets/") && !p.EndsWith(".cs") && !p.EndsWith(".dll"))
+            .Distinct().ToArray();
+        string file = EditorUtility.SaveFilePanel("unitypackage の保存先 / Save unitypackage", "", safeName + ".unitypackage", "unitypackage");
+        if (string.IsNullOrEmpty(file)) return;
+        EditorUtility.DisplayProgressBar("Kaihen Closet", "unitypackage を書き出し中… / Exporting…", 0.5f);
+        try { AssetDatabase.ExportPackage(deps, file, ExportPackageOptions.Default); }
+        finally { EditorUtility.ClearProgressBar(); }
+        long bytes = new System.IO.FileInfo(file).Length;
+        EditorUtility.RevealInFinder(file);
+        EditorUtility.DisplayDialog("Kaihen Closet",
+            $"保存しました（{deps.Length} ファイル・{bytes / 1024f / 1024f:0.0} MB）。\n" +
+            "このファイルを改変クローゼットのアバター画面にドラッグ&ドロップすると登録できます。\n\n" +
+            "※ VCC で入れるツール（lilToon・Modular Avatar など）は含まれません。読み込むプロジェクトに先に入れてください。\n\n" +
+            $"Saved ({deps.Length} files). Tools installed via VCC are not included.", "OK");
     }
 }
 #endif
