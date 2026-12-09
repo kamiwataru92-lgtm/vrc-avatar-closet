@@ -192,3 +192,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .shape-view div { display: flex; justify-content: space-between; gap: 8px; background: var(--panel2); border-radius: 6px; padding: 3px 8px; }
 .shape-view span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub); }
 .detail h3 span { display: flex; gap: 4px; align-items: center; }
+
+.preset-thumb { background: linear-gradient(135deg, var(--panel2), color-mix(in srgb, var(--accent2) 25%, var(--panel2))); font-size: 46px; }
+.preset-select { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; max-width: 100%; }
+.detail .big-thumb.preset-thumb { aspect-ratio: 3; font-size: 40px; }

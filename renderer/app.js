@@ -77,15 +77,35 @@ function shapeKeysToUnityJson(keys) {
   return JSON.stringify({ kaihenCloset: 'shapekeys', meshes: [...byMesh].map(([mesh, ks]) => ({ mesh, keys: ks })) });
 }
 
+// ================= 画面の種類 =================
+const VIEW_TYPE = { avatars: 'avatar', assets: 'asset', presets: 'preset' };
+const TYPE_VIEW = { avatar: 'avatars', asset: 'assets', preset: 'presets' };
+const listOf = (type) => (type === 'avatar' ? db.avatars : type === 'preset' ? db.presets : db.assets);
+const VIEW_TITLE = { avatars: 'アバター', assets: 'アセット', presets: 'プリセット' };
+
 // ================= 一覧 =================
 function render() {
-  $('#viewTitle').textContent = view === 'avatars' ? t('アバター') : t('アセット');
+  $('#viewTitle').textContent = t(VIEW_TITLE[view]);
   $('#catFilter').classList.toggle('hidden', view !== 'assets');
   const q = $('#search').value.trim().toLowerCase();
   const list = $('#list');
   const empty = $('#empty');
 
-  if (view === 'avatars') {
+  if (view === 'presets') {
+    const items = db.presets.filter((a) => !q || [a.name, a.base, a.memo].join(' ').toLowerCase().includes(q));
+    const cnt = (a, g) => (a.shapeKeys || []).filter((k) => k.group === g).length;
+    list.innerHTML = items.map((a) => `
+      <div class="card ${a.id === selectedId ? 'selected' : ''}" data-id="${a.id}">
+        <div class="thumb preset-thumb">🎚</div>
+        <div class="body">
+          <div class="name">${esc(a.name)}</div>
+          <div class="meta">${esc(a.base || t('共通'))}</div>
+          <span class="chip">😊 ${cnt(a, 'face')}</span><span class="chip">🧍 ${cnt(a, 'body')}</span>
+        </div>
+      </div>`).join('');
+    empty.innerHTML = db.presets.length ? t('見つかりませんでした') : t('まだプリセットがありません。<br>アバターの編集画面で「💾 プリセットとして保存」を押すか、「＋ 追加」から作れます。');
+    empty.classList.toggle('hidden', items.length > 0);
+  } else if (view === 'avatars') {
     const items = db.avatars.filter((a) => !q || [a.name, ...avatarBases(a), a.memo].join(' ').toLowerCase().includes(q));
     list.innerHTML = items.map((a) => `
       <div class="card ${a.id === selectedId ? 'selected' : ''}" data-id="${a.id}">
@@ -130,10 +150,21 @@ function render() {
 // ================= 詳細パネル =================
 async function renderDetail() {
   const panel = $('#detail');
-  const item = view === 'avatars' ? db.avatars.find((a) => a.id === selectedId) : db.assets.find((a) => a.id === selectedId);
+  const item = listOf(VIEW_TYPE[view]).find((a) => a.id === selectedId);
   if (!item) { panel.classList.add('hidden'); return; }
   panel.classList.remove('hidden');
 
+  if (view === 'presets') {
+    panel.innerHTML = `
+      <button class="close" data-act="close">×</button>
+      <div class="big-thumb preset-thumb">🎚</div>
+      <h2>${esc(item.name)}</h2>
+      <div class="sub">${t('対象の素体：')}${esc(item.base || t('共通'))}</div>
+      ${item.memo ? `<div class="memo">${esc(item.memo)}</div>` : ''}
+      <div class="actions"><button type="button" class="ghost" data-act="edit">${t('編集')}</button></div>
+      ${shapeKeysDetail(item) || `<div class="hint">${t('このタブにシェイプキーがありません')}</div>`}`;
+    return;
+  }
   if (view === 'avatars') {
     const assets = item.assetIds.map((id) => db.assets.find((x) => x.id === id)).filter(Boolean);
     const groups = CATEGORIES.map((c) => ({ c, list: assets.filter((a) => a.category === c.key) })).filter((g) => g.list.length);
@@ -215,7 +246,7 @@ $('#detail').addEventListener('click', async (e) => {
   }
   const act = tg.dataset.act;
   if (act === 'close') { selectedId = null; render(); }
-  if (act === 'edit') openForm(view === 'avatars' ? 'avatar' : 'asset', selectedId);
+  if (act === 'edit') openForm(VIEW_TYPE[view], selectedId);
   if (act === 'link') openLinkPicker();
   if (act === 'moveLib') {
     const a = db.assets.find((x) => x.id === selectedId);
@@ -227,7 +258,7 @@ $('#detail').addEventListener('click', async (e) => {
     return;
   }
   if (act === 'copyShapes' || act === 'copyShapesText') {
-    const av = db.avatars.find((a) => a.id === selectedId);
+    const av = listOf(VIEW_TYPE[view]).find((a) => a.id === selectedId);
     const text = act === 'copyShapes' ? shapeKeysToUnityJson(av.shapeKeys || []) : (av.shapeKeys || []).map((k) => `${k.name}\t${k.value}`).join('\n');
     await navigator.clipboard.writeText(text);
     toast(act === 'copyShapes' ? t('Unity用にコピーしました（Unityで「シェイプキーを貼り付け」）') : t('クリップボードにコピーしました'));
@@ -255,12 +286,26 @@ function switchView(v, id = null) {
 
 // ================= フォーム =================
 function openForm(type, id = null, preset = {}) {
-  const src = id ? (type === 'avatar' ? db.avatars : db.assets).find((x) => x.id === id) : null;
+  const src = id ? listOf(type).find((x) => x.id === id) : null;
   const item = { ...(src || {}), ...preset };
   modalState = { type, id, image: item.image || '' };
   const m = $('#modal');
 
-  if (type === 'avatar') {
+  if (type === 'preset') {
+    m.innerHTML = `
+      <h2>${id ? t('プリセットを編集') : t('プリセットを追加')}</h2>
+      <div class="two">
+        <div class="field"><label>${t('プリセット名')}</label><input name="name" required value="${esc(item.name)}" placeholder="${t('例：舞夜 細身ボディ')}"></div>
+        <div class="field"><label>${t('対象の素体（任意）')}</label><input name="base" list="baseList" value="${esc(item.base)}" placeholder="${t('例：舞夜')}"></div>
+      </div>
+      <datalist id="baseList">${allBases().map((b) => `<option value="${esc(b)}">`).join('')}</datalist>
+      <div class="field"><label>${t('シェイプキー')}</label><div id="shapeEditor"></div></div>
+      <div class="field"><label>${t('メモ')}</label><textarea name="memo">${esc(item.memo)}</textarea></div>
+      ${formFoot(id)}`;
+    modalState.shapeKeys = (item.shapeKeys || []).map((k) => ({ ...k }));
+    modalState.shapeTab = (item.shapeKeys || []).some((k) => k.group === 'face') && !(item.shapeKeys || []).some((k) => k.group === 'body') ? 'face' : 'body';
+    drawShapeEditor();
+  } else if (type === 'avatar') {
     m.innerHTML = `
       <h2>${id ? t('アバターを編集') : t('アバターを追加')}</h2>
       ${imgField()}
@@ -372,6 +417,7 @@ $('#modal').addEventListener('click', async (e) => {
     const name = $('#modal [name=name]').value;
     if (!confirm(t('「{name}」を削除しますか？\n（PC上のファイルは消えません）', { name }))) return;
     if (isAv) db.avatars = db.avatars.filter((a) => a.id !== modalState.id);
+    else if (modalState.type === 'preset') db.presets = db.presets.filter((a) => a.id !== modalState.id);
     else {
       db.assets = db.assets.filter((a) => a.id !== modalState.id);
       db.avatars.forEach((v) => { v.assetIds = v.assetIds.filter((id) => id !== modalState.id); });
@@ -395,20 +441,22 @@ $('#modal').addEventListener('submit', async (e) => {
     db.settings = modalState.draft; modalState = null; closeModal(); await save(); applyLanguage(); render(); toast(t('設定を保存しました')); return;
   }
   const isAv = modalState.type === 'avatar';
-  const listArr = isAv ? db.avatars : db.assets;
+  const isPreset = modalState.type === 'preset';
+  const listArr = listOf(modalState.type);
   let item = modalState.id ? listArr.find((x) => x.id === modalState.id) : null;
   if (!item) {
     item = { id: uid(), createdAt: Date.now(), ...(isAv ? { assetIds: [] } : {}) };
     listArr.unshift(item);
   }
   Object.assign(item, f, { image: modalState.image, updatedAt: Date.now() });
+  if (isAv || isPreset) item.shapeKeys = cleanShapeKeys(modalState.shapeKeys);
+  if (isPreset) delete item.image;
   if (isAv) {
     item.chimera = !!f.chimera;
-    item.shapeKeys = (modalState.shapeKeys || []).filter((k) => k.name && k.name.trim()).map((k) => ({ ...k, name: k.name.trim(), value: Number(k.value) || 0 }));
   }
-  if (!isAv && db.settings.autoMove && item.path) await moveToLibrary(item, true);
+  if (!isAv && !isPreset && db.settings.autoMove && item.path) await moveToLibrary(item, true);
   if (isAv && db.settings.autoMove && item.packagePath) await moveAvatarPackage(item, true);
-  if (isAv !== (view === 'avatars')) switchView(isAv ? 'avatars' : 'assets');
+  if (TYPE_VIEW[modalState.type] !== view) switchView(TYPE_VIEW[modalState.type]);
   selectedId = item.id;
   closeModal(); await save(); render();
   toast(t('保存しました'));
@@ -460,6 +508,30 @@ function storageDetail(av) {
     ${av.packagePath ? `<div class="hint">${t('unitypackageを別のプロジェクトに読み込んで問題がないことを確認できたら、このUnityプロジェクトは削除して容量を空けられます。')}</div>` : ''}` : ''}`;
 }
 
+
+// ================= シェイプキーの共通処理・プリセット =================
+const cleanShapeKeys = (keys) => (keys || []).filter((k) => k.name && String(k.name).trim()).map((k) => ({ ...k, name: String(k.name).trim(), value: Number(k.value) || 0, group: k.group || guessShapeGroup(k.mesh, k.name) }));
+// 同じ名前は値を上書き、無いものは追加する
+function mergeShapeKeys(target, incoming) {
+  let added = 0, updated = 0;
+  for (const g of incoming) {
+    const ex = target.find((k) => k.name === g.name && (!g.mesh || !k.mesh || k.mesh === g.mesh));
+    if (ex) { ex.value = g.value; updated++; }
+    else { target.push({ ...g, group: g.group || guessShapeGroup(g.mesh, g.name) }); added++; }
+  }
+  return { added, updated };
+}
+function presetOptions() {
+  // フォームに入力中の素体に合うものを先に並べる
+  const f = Object.fromEntries(new FormData($('#modal')).entries());
+  const bases = [f.base, f.headBase, f.bodyBase].filter(Boolean);
+  const fits = (p) => !p.base || bases.includes(p.base);
+  return [...db.presets].sort((a, b) => Number(fits(b)) - Number(fits(a))).map((p) => {
+    const n = (g) => (p.shapeKeys || []).filter((k) => k.group === g).length;
+    return `<option value="${p.id}">${fits(p) ? '★ ' : ''}${esc(p.name)}（${p.base ? esc(p.base) + '・' : ''}😊${n('face')} 🧍${n('body')}）</option>`;
+  }).join('');
+}
+
 // ================= シェイプキー編集（アバターのフォーム内） =================
 function drawShapeEditor() {
   const box = $('#shapeEditor');
@@ -473,6 +545,10 @@ function drawShapeEditor() {
       <button type="button" class="ghost" data-sk="paste">📋 ${t('クリップボードから取り込む')}</button>
       <button type="button" class="ghost" data-sk="add">＋ ${t('行を追加')}</button>
       <button type="button" class="ghost" data-sk="script">🧩 ${t('Unity用スクリプトを入れる')}</button>
+    </div>
+    <div class="shape-tools">
+      ${db.presets.length ? `<select data-sk-preset class="preset-select"><option value="">📥 ${t('プリセットを適用…')}</option>${presetOptions()}</select>` : ''}
+      ${modalState.type === 'avatar' ? `<button type="button" class="ghost" data-sk="savePreset">💾 ${t('今のタブをプリセットとして保存')}</button>` : ''}
     </div>
     <div class="shape-tabs">
       <button type="button" class="${tab === 'face' ? 'on' : ''}" data-sk-tab="face">😊 ${t('顔')}（${count('face')}）</button>
@@ -490,9 +566,18 @@ function drawShapeEditor() {
 }
 
 $('#modal').addEventListener('input', (e) => {
-  if (!modalState || modalState.type !== 'avatar') return;
+  if (!modalState || (modalState.type !== 'avatar' && modalState.type !== 'preset')) return;
   const el = e.target;
   if (el.dataset.skI != null) { modalState.shapeKeys[Number(el.dataset.skI)][el.dataset.skF] = el.value; return; }
+  if (el.dataset.skPreset != null) {
+    const pr = db.presets.find((x) => x.id === el.value);
+    el.value = '';
+    if (!pr) return;
+    const r = mergeShapeKeys(modalState.shapeKeys, (pr.shapeKeys || []).map((k) => ({ ...k })));
+    drawShapeEditor();
+    toast(t('プリセットを適用しました（追加 {a}・更新 {u}）', { a: r.added, u: r.updated }));
+    return;
+  }
   if (el.name === 'chimera') {
     $('#modal .single-base').classList.toggle('hidden', el.checked);
     $('#modal .chimera-bases').classList.toggle('hidden', !el.checked);
@@ -500,10 +585,21 @@ $('#modal').addEventListener('input', (e) => {
 });
 
 $('#modal').addEventListener('click', async (e) => {
-  if (!modalState || modalState.type !== 'avatar') return;
+  if (!modalState || (modalState.type !== 'avatar' && modalState.type !== 'preset')) return;
   const b = e.target.closest('button');
   if (!b) return;
   const st = modalState;
+  if (b.dataset.sk === 'savePreset') {
+    const keys = cleanShapeKeys(st.shapeKeys.filter((k) => k.group === st.shapeTab));
+    if (!keys.length) { toast(t('このタブにシェイプキーがありません')); return; }
+    const f = Object.fromEntries(new FormData($('#modal')).entries());
+    const base = f.chimera ? (st.shapeTab === 'face' ? f.headBase : f.bodyBase) : f.base;
+    const name = `${(f.name || '').trim() || t('無題')} ${t(st.shapeTab === 'face' ? '顔' : '体')}`;
+    db.presets.unshift({ id: uid(), name, base: base || '', memo: '', shapeKeys: keys, createdAt: Date.now(), updatedAt: Date.now() });
+    await save();
+    toast(t('プリセット「{name}」を保存しました（プリセット欄で名前を変えられます）', { name }));
+    return;
+  }
   if (b.dataset.pickAv) {
     const p = await window.api.pickPath(b.dataset.pickAv === 'projectPath' ? 'folder' : 'file');
     if (p) $(`#modal [name=${b.dataset.pickAv}]`).value = p;
@@ -523,14 +619,9 @@ $('#modal').addEventListener('click', async (e) => {
     try { text = await navigator.clipboard.readText(); } catch {}
     const got = parseShapeKeys(text);
     if (!got.length) { toast(t('クリップボードにシェイプキーが見つかりませんでした')); return; }
-    let added = 0, updated = 0;
-    for (const g of got) {
-      const ex = st.shapeKeys.find((k) => k.name === g.name && (!g.mesh || !k.mesh || k.mesh === g.mesh));
-      if (ex) { ex.value = g.value; updated++; }
-      else { st.shapeKeys.push({ ...g, group: guessShapeGroup(g.mesh, g.name) }); added++; }
-    }
+    const r = mergeShapeKeys(st.shapeKeys, got);
     drawShapeEditor();
-    toast(t('シェイプキーを取り込みました（追加 {a}・更新 {u}）', { a: added, u: updated }));
+    toast(t('シェイプキーを取り込みました（追加 {a}・更新 {u}）', { a: r.added, u: r.updated }));
   }
   if (b.dataset.sk === 'script') {
     const r = await window.api.saveUnityScript();
@@ -1005,7 +1096,7 @@ $('#list').addEventListener('click', (e) => {
 document.querySelectorAll('.nav[data-view]').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
 $('#search').addEventListener('input', render);
 $('#catFilter').addEventListener('change', render);
-$('#addBtn').addEventListener('click', () => openForm(view === 'avatars' ? 'avatar' : 'asset'));
+$('#addBtn').addEventListener('click', () => openForm(VIEW_TYPE[view]));
 $('#openData').addEventListener('click', () => window.api.openDataDir());
 $('#openSettings').addEventListener('click', openSettings);
 $('#modalBack').addEventListener('mousedown', (e) => { if (e.target.id === 'modalBack') closeModal(); });
@@ -1027,6 +1118,7 @@ function applyLanguage(preview) {
 
 (async function init() {
   db = await window.api.load();
+  db.presets ||= [];
   db.avatars ||= []; db.assets ||= [];
   db.avatars.forEach((a) => { a.assetIds ||= []; });
   db.settings = { ...JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), ...(db.settings || {}) };

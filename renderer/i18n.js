@@ -261,6 +261,22 @@
     '計算中…': ['Calculating…', '계산 중…', '计算中…', '計算中…'],
     'unitypackageを別のプロジェクトに読み込んで問題がないことを確認できたら、このUnityプロジェクトは削除して容量を空けられます。': ['Once you’ve confirmed the unitypackage imports fine into another project, you can delete this Unity project to free up space.', 'unitypackage를 다른 프로젝트에 불러와 문제가 없는 것을 확인했다면, 이 Unity 프로젝트를 삭제해 용량을 확보할 수 있습니다.', '确认 unitypackage 导入其他项目没有问题后，就可以删除这个 Unity 项目来释放空间。', '確認 unitypackage 匯入其他專案沒有問題後，就可以刪除這個 Unity 專案來釋放空間。'],
     'Unityでアバターを右クリック →「Kaihen Closet」→「改変アバターをunitypackageで保存」で書き出せます。': ['In Unity, right-click your avatar → “Kaihen Closet” → “Export Avatar” to create it.', 'Unity에서 아바타를 우클릭 →「Kaihen Closet」→「개변 아바타를 unitypackage로 저장」으로 내보낼 수 있습니다.', '在 Unity 中右键点击模型 →「Kaihen Closet」→「将换装模型保存为 unitypackage」即可导出。', '在 Unity 中右鍵點擊模型 →「Kaihen Closet」→「將換裝模型儲存為 unitypackage」即可匯出。'],
+    // --- プリセット ---
+    'プリセット': ['Presets', '프리셋', '预设', '預設'],
+    'プリセットを追加': ['Add preset', '프리셋 추가', '添加预设', '新增預設'],
+    'プリセットを編集': ['Edit preset', '프리셋 편집', '编辑预设', '編輯預設'],
+    'プリセット名': ['Preset name', '프리셋 이름', '预设名称', '預設名稱'],
+    '例：舞夜 細身ボディ': ['e.g. Maya slim body', '예: 마이요 슬림 바디', '例：舞夜 纤细身材', '例：舞夜 纖細身材'],
+    '対象の素体（任意）': ['Base avatar (optional)', '대상 베이스 (선택)', '适用素体（可选）', '適用素體（選填）'],
+    '対象の素体：': ['For base: ', '대상 베이스: ', '适用素体：', '適用素體：'],
+    '共通': ['Any', '공통', '通用', '通用'],
+    'まだプリセットがありません。<br>アバターの編集画面で「💾 プリセットとして保存」を押すか、「＋ 追加」から作れます。': ['No presets yet.<br>Press “💾 Save as preset” in an avatar’s edit screen, or use “＋ Add”.', '아직 프리셋이 없습니다.<br>아바타 편집 화면에서 「💾 프리셋으로 저장」을 누르거나 「＋ 추가」로 만들 수 있어요.', '还没有预设。<br>在模型编辑画面按「💾 保存为预设」，或点「＋ 添加」创建。', '還沒有預設。<br>在模型編輯畫面按「💾 儲存為預設」，或點「＋ 新增」建立。'],
+    'プリセットを適用…': ['Apply a preset…', '프리셋 적용…', '套用预设…', '套用預設…'],
+    '今のタブをプリセットとして保存': ['Save this tab as a preset', '현재 탭을 프리셋으로 저장', '将当前分页保存为预设', '將目前分頁儲存為預設'],
+    'プリセット「{name}」を保存しました（プリセット欄で名前を変えられます）': ['Saved preset “{name}” (you can rename it in Presets)', '프리셋 「{name}」을(를) 저장했습니다 (프리셋 탭에서 이름을 바꿀 수 있어요)', '已保存预设「{name}」（可在预设页改名）', '已儲存預設「{name}」（可在預設頁改名）'],
+    'プリセットを適用しました（追加 {a}・更新 {u}）': ['Preset applied (added {a}, updated {u})', '프리셋을 적용했습니다 (추가 {a}·갱신 {u})', '已套用预设（新增 {a}・更新 {u}）', '已套用預設（新增 {a}・更新 {u}）'],
+    'このタブにシェイプキーがありません': ['No shape keys in this tab', '이 탭에 셰이프 키가 없습니다', '此分页没有形态键', '此分頁沒有形態鍵'],
+    '無題': ['Untitled', '제목 없음', '未命名', '未命名'],
   };
   const IDX = { en: 0, ko: 1, 'zh-CN': 2, 'zh-TW': 3 };
   let lang = 'ja';
