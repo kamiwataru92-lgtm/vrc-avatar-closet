@@ -28,7 +28,9 @@ const IMG_EXT = /\.(png|jpe?g|webp|gif)$/i;
 function toast(msg) {
   const t = $('#toast');
   t.textContent = msg;
+  const fresh = t.classList.contains('hidden');
   t.classList.remove('hidden');
+  if (fresh) move(t, [{ transform: 'translate(-50%, 90px) scale(.9)' }, { transform: 'translate(-50%, 0)' }], { duration: 420, easing: SPRING });
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.add('hidden'), 2200);
 }
@@ -107,11 +109,17 @@ const cardHtml = (a, { cls, icon, meta, foot }) => `
     <span class="foot-meta">${foot}</span>
   </button>`;
 
+let shown = ''; // 直前に出していた画面。変わったときだけ、登場の動きを付ける
 function render() {
+  const now = `${view}/${catFilter}`, enter = shown !== now;
+  const before = enter ? new Map() : rectsOf('#list .card', 'id');
+  shown = now;
   renderNav();
+  moveLens();
+  setAmbience();
   $('#library').classList.toggle('hidden', view === 'storage');
   $('#storage').classList.toggle('hidden', view !== 'storage');
-  if (view === 'storage') { $('#detail').classList.add('hidden'); renderStorage(); return; }
+  if (view === 'storage') { $('#detail').classList.add('hidden'); renderStorage(enter); updateGlass(); return; }
   $('#viewTitle').textContent = t(VIEW_TITLE[view]);
   renderCats();
   const q = $('#search').value.trim().toLowerCase();
@@ -153,6 +161,8 @@ function render() {
   empty.innerHTML = all.length ? t('見つかりませんでした') : first;
   empty.classList.toggle('hidden', items.length > 0);
   renderDetail();
+  glideCards(before, enter);
+  updateGlass();
 }
 
 // ================= 詳細パネル =================
@@ -160,7 +170,9 @@ async function renderDetail() {
   const panel = $('#detail');
   const item = listOf(VIEW_TYPE[view]).find((a) => a.id === selectedId);
   if (!item) { panel.classList.add('hidden'); return; }
+  if (panel.classList.contains('hidden')) move(panel, [{ opacity: 0, transform: 'translateX(60px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 460, easing: SPRING });
   panel.classList.remove('hidden');
+  if (panel.dataset.shows !== item.id) { panel.dataset.shows = item.id; panel.scrollTop = 0; }
 
   if (view === 'presets') {
     panel.innerHTML = `
@@ -370,7 +382,7 @@ function openForm(type, id = null, preset = {}) {
       <div class="field"><label>${t('メモ')}</label><textarea name="memo">${esc(item.memo)}</textarea></div>
       ${formFoot(id)}`;
   }
-  $('#modalBack').classList.remove('hidden');
+  showModal();
   m.querySelector('[name=name]').focus();
   if (type === 'asset' && !id && item.path && !item.url) runBoothSearch(keywordsFromFile(item.path));
 }
@@ -396,7 +408,7 @@ function setModalImage(p) {
 function closeModal() {
   const wasSettings = modalState && modalState.type === 'settings';
   if (wasSettings) applySettings(db.settings);
-  $('#modalBack').classList.add('hidden'); $('#modal').classList.remove('wide'); $('#modal').oninput = null; $('#modal').onchange = null; modalState = null;
+  hideModal(); $('#modal').classList.remove('wide'); $('#modal').oninput = null; $('#modal').onchange = null; modalState = null;
   if (wasSettings) { applyLanguage(); render(); }
 }
 
@@ -683,7 +695,7 @@ function openLinkPicker() {
       }).join('');
   };
   m.oninput = (e) => { if (e.target.id === 'pickSearch') draw(); };
-  $('#modalBack').classList.remove('hidden');
+  showModal();
   draw();
   $('#pickList').addEventListener('click', (e) => {
     const r = e.target.closest('[data-pid]');
@@ -902,7 +914,7 @@ async function openKonoImport(dir) {
   };
   modalState.draw = draw;
   m.onchange = (e) => { if (e.target.dataset.kono === 'world') { modalState.includeWorld = e.target.checked; draw(); } };
-  $('#modalBack').classList.remove('hidden');
+  showModal();
   draw();
   await load();
   modalState.load = load;
@@ -998,7 +1010,7 @@ const FONTS = [
   ['Microsoft YaHei', 'Microsoft YaHei（簡体字）'], ['Microsoft JhengHei', 'Microsoft JhengHei（繁体字）'], ['__custom', 'その他（名前を入力）'],
 ];
 const DEFAULT_SETTINGS = { uiVersion: 2, theme: 'closet', colors: {}, font: 'BIZ UDPGothic', customFont: '', scale: 100, card: 190, autoMove: true, libraryDir: '', includeAdult: false, lang: '',
-  storageRoots: [], storageAuto: true, storageLimit: 100, storageNotified: 0 };
+  storageRoots: [], glass: true, motion: true, storageAuto: true, storageLimit: 100, storageNotified: 0 };
 // 前の標準のままだった人だけ、新しい標準の見た目に切り替える。自分で選んだ色やフォントは変えない
 function migrateSettings(st) {
   if (!st || st.uiVersion >= 2) return st;
@@ -1019,6 +1031,12 @@ function applySettings(st) {
   const font = st.font === '__custom' ? st.customFont : st.font;
   r.setProperty('--font', font ? `"${font.replace(/"/g, '')}"` : '"BIZ UDPGothic"');
   r.setProperty('--card', st.card + 'px');
+  const cls = document.documentElement.classList;
+  cls.toggle('light', light);
+  cls.toggle('no-glass', !st.glass || matchMedia('(prefers-reduced-transparency: reduce)').matches);
+  cls.toggle('no-motion', !st.motion);
+  updateGlass();
+  setAmbience();
   document.documentElement.style.zoom = st.scale / 100;
 }
 
@@ -1068,6 +1086,10 @@ async function openSettings(tab = 'look') {
         <div class="field"><label>${t('文字・UIの大きさ：')}<b id="scaleV">${draft.scale}%</b></label><input type="range" min="80" max="140" step="5" data-set="scale" value="${draft.scale}"></div>
         <div class="field"><label>${t('カードの大きさ：')}<b id="cardV">${draft.card}px</b></label><input type="range" min="120" max="300" step="10" data-set="card" value="${draft.card}"></div>
       </div>
+      <h4>${t('ガラスと動き')}</h4>
+      <label class="check"><input type="checkbox" data-set="glass" ${draft.glass ? 'checked' : ''}> ${t('ガラスの質感（背景の透けと屈折）')}</label>
+      <label class="check"><input type="checkbox" data-set="motion" ${draft.motion ? 'checked' : ''}> ${t('画面の動き')}</label>
+      <p class="hint">${t('Unityと同時に使っていて重く感じるときは、切ると軽くなります。')}</p>
       </div>
       <div class="set-page" ${pageOf('files')}>
       <label class="check"><input type="checkbox" data-set="autoMove" ${draft.autoMove ? 'checked' : ''}> ${t('追加したファイルを専用フォルダに移動する')}</label>
@@ -1102,7 +1124,7 @@ async function openSettings(tab = 'look') {
     if (k === 'font' || k === 'lang') draw(); else applySettings(draft);
   };
   m.onchange = (e) => { if (e.target.dataset.color) draw(); };
-  $('#modalBack').classList.remove('hidden');
+  showModal();
   draw();
 }
 

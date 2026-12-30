@@ -28,12 +28,13 @@ const cleanable = (p) => p.rebuildable > 0;
 function storageNavText() { return st.data && st.data.scannedAt ? fmtBytes(sum(st.data.projects, 'total')) : ''; }
 
 // ================= 画面 =================
-function renderStorage() {
+let last = { total: null, boxes: new Map(), open: new Set() }; // 前に見せていた値。変わった分だけ動かす
+function renderStorage(enter) {
   const box = $('#storage');
   const d = st.data;
   if (!d || !d.scannedAt) {
     box.innerHTML = `
-      <header class="top"><h1>${t('容量')}</h1></header>
+      <header class="top" data-glass="3"><h1>${t('容量')}</h1></header>
       ${jobBar()}
       ${st.job ? '' : `<div class="invite">
         <div class="shelf-art" aria-hidden="true"><i style="height:46%"></i><i style="height:78%"></i><i style="height:32%"></i><i style="height:60%"></i></div>
@@ -49,7 +50,7 @@ function renderStorage() {
   const total = sum(ps, 'total'), re = sum(ps, 'rebuildable');
   for (const p of [...st.sel]) if (!ps.some((x) => x.path === p && cleanable(x))) st.sel.delete(p);
   box.innerHTML = `
-    <header class="top"><h1>${t('容量')}</h1>
+    <header class="top" data-glass="3"><h1>${t('容量')}</h1>
       <span class="hint">${t('{date}に調べました', { date: dateText(d.scannedAt) })}</span>
       <button type="button" class="ghost" data-st="addRoot">${ic('plus')}${t('探すフォルダを追加')}</button>
       <button type="button" class="ghost" data-st="scan" ${st.job ? 'disabled' : ''}>${ic('refresh')}${t('調べ直す')}</button>
@@ -57,7 +58,7 @@ function renderStorage() {
     ${jobBar()}
     ${resultBar()}
     <div class="st-sum">
-      <p class="st-total">${t('Unityプロジェクト{n}個で', { n: ps.length })} <b>${fmtBytes(total)}</b></p>
+      <p class="st-total">${t('Unityプロジェクト{n}個で', { n: ps.length })} <b id="stTotal">${fmtBytes(total)}</b></p>
       <p>${re > 0 ? t('このうち {size} は、消してもUnityが作り直せるデータです。', { size: `<b class="re">${fmtBytes(re)}</b>` }) : t('片付けられるデータは、今はありません。')}${growthText()}</p>
     </div>
     ${ps.length ? shelves() : ''}
@@ -66,8 +67,31 @@ function renderStorage() {
         .map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${st.tab === k}" data-st-tab="${k}">${l}<span>${n}</span></button>`).join('')}
     </div>
     ${st.tab === 'projects' ? projectsTab() : st.tab === 'dups' ? dupsTab() : outsideTab()}
-    <div class="action-bar ${st.sel.size && st.tab === 'projects' ? '' : 'hidden'}"></div>`;
+    <div class="action-bar ${st.sel.size && st.tab === 'projects' ? '' : 'hidden'}" data-glass="4"></div>`;
   updateSelection();
+  animateStorage(enter, total);
+}
+
+// 棚の箱は下から立ち上がり、片付けると、しま模様が引いて箱が縮む。数字も前の値から動く
+function animateStorage(enter, total) {
+  const boxes = new Map();
+  document.querySelectorAll('#storage .pbox').forEach((el, n) => {
+    const bar = el.querySelector('i'), now = { grow: el.style.flexGrow, w: bar.style.width };
+    const old = last.boxes.get(el.dataset.box);
+    boxes.set(el.dataset.box, now);
+    if (enter || !old) move(el, [{ transform: 'scaleY(0)' }, { transform: 'none' }], { duration: 560, delay: Math.min(n * 38, 500), easing: SPRING });
+    else if (old.grow !== now.grow || old.w !== now.w) {
+      move(el, [{ flexGrow: old.grow }, { flexGrow: now.grow }], { duration: 1000, delay: 120 });
+      move(bar, [{ width: old.w }, { width: now.w }], { duration: 900 });
+    }
+  });
+  const num = $('#stTotal');
+  if (num && (enter || (last.total != null && last.total !== total))) countTo(num, enter || last.total == null ? 0 : last.total, total, fmtBytes);
+  for (const p of st.open) if (!last.open.has(p)) {
+    const row = [...document.querySelectorAll('#storage [data-row]')].find((r) => r.dataset.row === p);
+    if (row) row.querySelectorAll('.more td > *').forEach((x, n) => move(x, [{ opacity: 0, transform: 'translateY(-12px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: n * 45 }));
+  }
+  last = { ...last, total, boxes, open: new Set(st.open) };
 }
 
 function rootsLine() {
@@ -230,7 +254,10 @@ function updateSelection() {
   const list = selected();
   const bar = document.querySelector('#storage .action-bar');
   if (!bar) return;
-  bar.classList.toggle('hidden', !list.length || st.tab !== 'projects' || !!st.job);
+  const show = list.length && st.tab === 'projects' && !st.job;
+  if (show && !last.bar) move(bar, [{ transform: 'translateY(110px) scale(.94)' }, { transform: 'none' }], { duration: 480, easing: SPRING });
+  last.bar = show;
+  bar.classList.toggle('hidden', !show);
   bar.innerHTML = `<span>${t('{n}個を選択中', { n: list.length })}</span><button type="button" class="link" data-st="clearSel">${t('選択を外す')}</button>
     <button type="button" class="primary" data-st="confirm">${t('{size} を片付ける', { size: fmtBytes(sum(list, 'rebuildable')) })}</button>`;
   document.querySelectorAll('#storage [data-row]').forEach((r) => {
@@ -261,7 +288,7 @@ function openCleanConfirm() {
       <li>${t('ごみ箱には入らず、すぐに消えます。')}</li>
     </ul>
     <div class="foot"><button type="button" class="ghost" data-act="cancel">${t('キャンセル')}</button><button type="submit" class="primary">${t('{size} を消す', { size })}</button></div>`;
-  $('#modalBack').classList.remove('hidden');
+  showModal();
   $('#modal [data-act=cancel]').focus(); // Enter で消えないように、最初はキャンセルに合わせる
 }
 async function runClean() {
