@@ -7,29 +7,35 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="glassDefs"></defs></svg>
+  <div id="ambience" aria-hidden="true"></div>
   <aside class="side">
     <div class="logo"><span data-i18n="改変" class="logo-a">改変</span><span data-i18n="クローゼット">クローゼット</span></div>
     <nav>
-      <button class="nav active" data-view="avatars" data-i18n="アバター">アバター</button>
-      <button class="nav" data-view="assets" data-i18n="アセット">アセット</button>
-      <button class="nav" data-view="presets" data-i18n="プリセット">プリセット</button>
+      <i id="navLens" class="lens" aria-hidden="true"></i>
+      <button class="nav active" data-view="avatars" data-icon="avatar"><span data-i18n="アバター">アバター</span><span class="nav-n" data-count="avatars"></span></button>
+      <button class="nav" data-view="assets" data-icon="asset"><span data-i18n="アセット">アセット</span><span class="nav-n" data-count="assets"></span></button>
+      <button class="nav" data-view="presets" data-icon="preset"><span data-i18n="プリセット">プリセット</span><span class="nav-n" data-count="presets"></span></button>
+      <button class="nav" data-view="storage" data-icon="storage"><span data-i18n="容量">容量</span><span class="nav-n" data-count="storage"></span></button>
     </nav>
     <div class="side-foot">
-      <button class="nav" id="openSettings" data-i18n="⚙ 設定">⚙ 設定</button>
-      <button class="link" id="openData" data-i18n="データの保存場所">データの保存場所</button>
+      <button class="nav" id="openSettings" data-icon="settings"><span data-i18n="設定">設定</span></button>
       <div class="ver" id="verLabel"></div>
     </div>
   </aside>
 
   <main>
-    <header class="top">
-      <h1 id="viewTitle">アバター</h1>
-      <input id="search" type="search" data-i18n-ph="検索（名前・素体・ショップ・タグ）" placeholder="検索（名前・素体・ショップ・タグ）">
-      <select id="catFilter" class="hidden"></select>
-      <button class="primary" id="addBtn" data-i18n="＋ 追加">＋ 追加</button>
-    </header>
-    <section id="list" class="grid"></section>
-    <div id="empty" class="empty hidden"></div>
+    <div id="library">
+      <header class="top" data-glass="3">
+        <h1 id="viewTitle">アバター</h1>
+        <div class="search"><input id="search" type="search" data-i18n-ph="検索（名前・素体・ショップ・タグ）" placeholder="検索（名前・素体・ショップ・タグ）"></div>
+        <button class="primary" id="addBtn" data-icon="plus"><span data-i18n="追加">追加</span></button>
+        <div id="catFilter" class="cats hidden" role="group"></div>
+      </header>
+      <section id="list" class="grid"></section>
+      <div id="empty" class="empty hidden"></div>
+    </div>
+    <div id="storage" class="hidden"></div>
   </main>
 
   <!-- 詳細パネル -->
@@ -41,10 +47,13 @@
   </div>
 
   <div id="updateBar" class="update-bar hidden"></div>
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" data-glass="4" role="status"></div>
   <div id="dropHint" class="drop-hint hidden" data-i18n="ここにドロップでアセット登録">ここにドロップでアセット登録</div>
 
   <script src="i18n.js"></script>
+  <script src="icons.js"></script>
+  <script src="glass.js"></script>
   <script src="app.js"></script>
+  <script src="storage.js"></script>
 </body>
 </html>

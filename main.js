@@ -1,8 +1,22 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const I18N = require('./renderer/i18n.js');
+const storage = require('./lib/unity-storage.js');
 const tr = I18N.t;
+
+// お試し版：公開前に試すための版。本番の登録データを写した別の場所で動かし、自動更新とファイルの移動はしない。
+// 作り方は scripts/build-preview.js
+const PREVIEW = !!require('./package.json').preview;
+if (PREVIEW) {
+  const real = app.getPath('userData');
+  const dir = real + ' お試し版';
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+    if (fs.existsSync(path.join(real, 'data.json'))) fs.copyFileSync(path.join(real, 'data.json'), path.join(dir, 'data.json'));
+  }
+  app.setPath('userData', dir);
+}
 
 const dataDir = () => app.getPath('userData');
 const dataFile = () => path.join(dataDir(), 'data.json');
@@ -10,11 +24,11 @@ const imageDir = () => path.join(dataDir(), 'images');
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    width: 1320,
+    height: 860,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: '#15131c',
+    backgroundColor: '#22262e',
     title: 'VRC改変アセット管理',
     autoHideMenuBar: true,
     webPreferences: {
@@ -43,7 +57,7 @@ app.whenReady().then(() => {
 let autoUpdater = null;
 const sendUpdate = (status, data = {}) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('update:status', { status, ...data }); };
 function setupUpdater() {
-  if (!app.isPackaged) return; // 開発中は無効
+  if (!app.isPackaged || PREVIEW) return; // 開発中とお試し版は無効
   try { ({ autoUpdater } = require('electron-updater')); } catch { return; }
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
@@ -57,7 +71,7 @@ function setupUpdater() {
   setTimeout(() => autoUpdater.checkForUpdates().catch(() => {}), 5000);
   setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 3 * 60 * 60 * 1000);
 }
-ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('app:version', () => app.getVersion() + (PREVIEW ? ' ' + tr('お試し版') : ''));
 ipcMain.handle('app:setLang', (_e, lang) => {
   I18N.setLang(lang);
   if (mainWin && !mainWin.isDestroyed()) mainWin.setTitle(tr('VRC改変アセット管理'));
@@ -68,6 +82,7 @@ ipcMain.handle('update:check', async () => {
   catch (e) { return { ok: false, error: String(e.message || e).split('\n')[0] }; }
 });
 ipcMain.handle('update:install', () => { if (autoUpdater) autoUpdater.quitAndInstall(); });
+app.setAppUserModelId('com.kamiwataru92.kaihencloset'); // Windows の通知に必要
 app.on('window-all-closed', () => app.quit());
 
 // ---- データ読み書き ----
@@ -299,6 +314,7 @@ ipcMain.handle('lib:open', (_e, root) => {
 });
 
 ipcMain.handle('lib:move', (_e, { src, root, category, name }) => {
+  if (PREVIEW) return { ok: false, error: tr('お試し版では、ファイルを移動しません') };
   try {
     root = root || defaultLibrary();
     if (!src || !fs.existsSync(src)) return { ok: false, error: tr('元のファイルが見つかりません') };
@@ -412,3 +428,85 @@ ipcMain.handle('fs:size', async (_e, p) => {
   catch { return { ok: false }; }
 });
 ipcMain.handle('fs:isDir', (_e, p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } });
+
+// ---- Unity プロジェクトの容量整理 ----
+// 調べた結果は storage.json に置く。登録データの data.json とは分けてあり、壊れても調べ直せばよい
+const storageFile = () => path.join(dataDir(), 'storage.json');
+const EMPTY_STORAGE = { version: 1, scannedAt: 0, projects: [], duplicates: [], outside: [], drives: [], history: [] };
+let storageState = null;
+function getStorage() {
+  if (!storageState) {
+    try { storageState = { ...EMPTY_STORAGE, ...JSON.parse(fs.readFileSync(storageFile(), 'utf8')) }; }
+    catch { storageState = { ...EMPTY_STORAGE }; }
+  }
+  return storageState;
+}
+function saveStorage(next) {
+  storageState = next;
+  const tmpFile = storageFile() + '.tmp';
+  fs.writeFileSync(tmpFile, JSON.stringify(next), 'utf8');
+  fs.renameSync(tmpFile, storageFile());
+}
+const totals = (projects) => ({ total: projects.reduce((n, p) => n + p.total, 0), rebuildable: projects.reduce((n, p) => n + p.rebuildable, 0) });
+
+let storageJob = null; // 調べる・消すは同時に1つだけ
+let lastSent = 0;
+function sendStorage(d, force) {
+  if (!force && Date.now() - lastSent < 100) return;
+  lastSent = Date.now();
+  if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('storage:progress', d);
+}
+
+ipcMain.handle('storage:state', () => getStorage());
+ipcMain.handle('storage:cancel', () => { if (storageJob && storageJob.abort) storageJob.abort.abort(); });
+ipcMain.handle('storage:scan', async (_e, { roots = [], registered = [] } = {}) => {
+  if (storageJob) return { ok: false, code: 'busy' };
+  storageJob = { abort: new AbortController() };
+  try {
+    const r = await storage.scanAll({ roots, registered, signal: storageJob.abort.signal, onProgress: (d) => sendStorage({ kind: 'scan', ...d }, true) });
+    const at = Date.now();
+    const history = [...getStorage().history, { at, ...totals(r.projects), n: r.projects.length }].slice(-60);
+    saveStorage({ ...EMPTY_STORAGE, ...r, scannedAt: at, history });
+    return { ok: true, state: storageState };
+  } catch (e) {
+    return { ok: false, code: e.code === 'canceled' ? 'canceled' : 'error', error: e.message };
+  } finally { storageJob = null; }
+});
+
+ipcMain.handle('storage:clean', async (_e, paths) => {
+  if (storageJob) return { ok: false, code: 'busy' };
+  storageJob = {};
+  // 画面から届いた文字列をそのまま消さない。自分で調べて見つけたプロジェクトだけを対象にする
+  const known = new Map(getStorage().projects.map((p) => [storage.pathKey(p.path), p]));
+  const targets = [...new Set(paths || [])].map((p) => known.get(storage.pathKey(p))).filter(Boolean);
+  const expected = targets.reduce((n, p) => n + p.rebuildable, 0);
+  const results = [];
+  let done = 0;
+  try {
+    for (const [i, p] of targets.entries()) {
+      const prog = (force) => sendStorage({ kind: 'clean', i: i + 1, n: targets.length, name: p.name, done, expected }, force);
+      prog(true);
+      try { results.push({ path: p.path, name: p.name, ok: true, ...(await storage.cleanProject(p.path, { onFile: (n) => { done += n; prog(); } })) }); }
+      catch (e) { results.push({ path: p.path, name: p.name, ok: false, code: e.code || 'error', error: e.message }); }
+      // 消したあとの容量は、差し引きではなく数え直す
+      const again = await storage.scanProject(p.path).catch(() => null);
+      if (again) Object.assign(p, again.summary, { lastOpened: p.lastOpened, cleanedAt: Date.now() });
+    }
+    const st = getStorage();
+    saveStorage({ ...st, drives: await storage.drivesFor(st.projects), history: results.some((r) => r.ok) ? [...st.history, { at: Date.now(), ...totals(st.projects), n: st.projects.length, cleaned: true }].slice(-60) : st.history });
+    return { ok: true, results, state: storageState };
+  } finally { storageJob = null; }
+});
+
+// 決めた容量を超えたときの Windows の通知
+ipcMain.handle('storage:notify', (_e, { title, body }) => {
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title: String(title), body: String(body) });
+  n.on('click', () => {
+    if (!mainWin || mainWin.isDestroyed()) return;
+    if (mainWin.isMinimized()) mainWin.restore();
+    mainWin.focus();
+    mainWin.webContents.send('storage:open');
+  });
+  n.show();
+});

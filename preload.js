@@ -27,6 +27,13 @@ contextBridge.exposeInMainWorld('api', {
   saveUnityScript: () => ipcRenderer.invoke('unity:saveScript'),
   sizeOf: (p) => ipcRenderer.invoke('fs:size', p),
   isDir: (p) => ipcRenderer.invoke('fs:isDir', p),
+  storageState: () => ipcRenderer.invoke('storage:state'),
+  storageScan: (opts) => ipcRenderer.invoke('storage:scan', opts),
+  storageCancel: () => ipcRenderer.invoke('storage:cancel'),
+  storageClean: (paths) => ipcRenderer.invoke('storage:clean', paths),
+  storageNotify: (d) => ipcRenderer.invoke('storage:notify', d),
+  onStorageProgress: (cb) => ipcRenderer.on('storage:progress', (_e, d) => cb(d)),
+  onStorageOpen: (cb) => ipcRenderer.on('storage:open', () => cb()),
   // ドラッグ&ドロップされたファイルの実パス
   filePath: (file) => webUtils.getPathForFile(file),
 });
